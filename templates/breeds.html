@@ -1,0 +1,220 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container py-4">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">Indian Animal Breed Catalogue</h2>
+        <p class="text-secondary">
+            Explore officially registered Indian cattle and buffalo breeds.
+        </p>
+    </div>
+
+    <!-- Breed statistics -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3 col-6">
+            <div class="feature-card h-100">
+                <h6 class="text-secondary">Total Breeds</h6>
+                <h2 class="fw-bold">{{ total }}</h2>
+            </div>
+        </div>
+
+        <div class="col-md-3 col-6">
+            <div class="feature-card h-100">
+                <h6 class="text-secondary">Indigenous Cattle</h6>
+                <h2 class="fw-bold">{{ cattle_count }}</h2>
+            </div>
+        </div>
+
+        <div class="col-md-3 col-6">
+            <div class="feature-card h-100">
+                <h6 class="text-secondary">Buffalo</h6>
+                <h2 class="fw-bold">{{ buffalo_count }}</h2>
+            </div>
+        </div>
+
+        <div class="col-md-3 col-6">
+            <div class="feature-card h-100">
+                <h6 class="text-secondary">Synthetic Cattle</h6>
+                <h2 class="fw-bold">{{ synthetic_count }}</h2>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Search and filters -->
+    <div class="feature-card mb-4">
+
+        <form method="GET" action="{{ url_for('breeds') }}">
+
+            <div class="row g-3">
+
+                <div class="col-md-7">
+                    <label class="form-label fw-semibold">
+                        Search Breeds
+                    </label>
+
+                    <input
+                        type="text"
+                        name="q"
+                        class="form-control"
+                        placeholder="Search breed, home tract or accession number..."
+                        value="{{ search }}"
+                    >
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">
+                        Category
+                    </label>
+
+                    <select name="category" class="form-select">
+
+                        <option value="all"
+                            {% if category == 'all' %}selected{% endif %}>
+                            All Breeds
+                        </option>
+
+                        <option value="cattle"
+                            {% if category == 'cattle' %}selected{% endif %}>
+                            Indigenous Cattle
+                        </option>
+
+                        <option value="buffalo"
+                            {% if category == 'buffalo' %}selected{% endif %}>
+                            Buffalo
+                        </option>
+
+                        <option value="synthetic"
+                            {% if category == 'synthetic' %}selected{% endif %}>
+                            Synthetic Cattle
+                        </option>
+
+                    </select>
+                </div>
+
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        Search
+                    </button>
+                </div>
+
+            </div>
+
+        </form>
+
+        <div class="mt-3">
+            <a href="{{ url_for('breeds') }}"
+               class="btn btn-outline-secondary btn-sm">
+                Clear Filters
+            </a>
+        </div>
+
+    </div>
+
+    <!-- Breed records -->
+    <div class="feature-card">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">Breed Records</h5>
+            <span class="badge bg-primary">
+                {{ breeds|length }} Results
+            </span>
+        </div>
+
+        {% if breeds %}
+
+        <div class="table-responsive">
+
+            <table class="table table-hover align-middle">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Sr. No.</th>
+                        <th>Breed Name</th>
+                        <th>Category</th>
+                        <th>Breed Type</th>
+                        <th>Home Tract</th>
+                        <th>Accession Number</th>
+                        <th>Official Source</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for breed in breeds %}
+
+                    <tr>
+                        <td>{{ loop.index }}</td>
+
+                        <td>
+                            <strong>{{ breed['breed'] }}</strong>
+                        </td>
+
+                        <td>{{ breed['animal_category'] }}</td>
+
+                        <td>
+                            {{ breed['breed_type'] or 'Not specified' }}
+                        </td>
+
+                        <td>
+                            {{ breed['home_tract'] or 'Not available' }}
+                        </td>
+
+                        <td>
+                            <small>{{ breed['accession_number'] or 'N/A' }}</small>
+                        </td>
+
+                        <td>
+                            {% if breed['source_url'] %}
+                            <a href="{{ breed['source_url'] }}"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                View Source
+                            </a>
+                            {% else %}
+                            Not available
+                            {% endif %}
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {% else %}
+
+        <div class="text-center py-5">
+            <h5>No breeds found</h5>
+            <p class="text-secondary">
+                Try another search term or category.
+            </p>
+            <a href="{{ url_for('breeds') }}"
+               class="btn btn-primary">
+                Show All Breeds
+            </a>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+    <div class="mt-3 text-secondary">
+        <small>
+            Reference: ICAR-National Bureau of Animal Genetic Resources
+            (NBAGR). Breed information is provided for reference and
+            should be checked against the official registry.
+        </small>
+    </div>
+
+</div>
+
+{% endblock %}

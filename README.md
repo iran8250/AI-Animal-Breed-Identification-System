@@ -1,0 +1,41 @@
+# BreedWise AI — Phases 2–8 Development Pack
+
+## Implemented source code
+Flask + SQLite app, YOLO inference integration, EfficientNet-B0 classifier integration, YOLO and EfficientNet training scripts, weather API, Leaflet map, verified nearby-record API and CSV importer.
+
+## Critical model/data note
+This source package does not include trained weights or a verified animal dataset. Actual breed predictions require training. A standard COCO YOLO model does not cover all target livestock categories, especially buffalo and goat; train a custom detector. Crossbreed prediction is not implemented because it requires separate expert-labelled training and validation data.
+
+## Install and run (Windows)
+```bash
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+python app.py
+```
+Open http://127.0.0.1:5000. If PyTorch install fails, use the correct CPU/CUDA command from https://pytorch.org/get-started/locally/.
+
+## Phase 2: YOLO detector
+Prepare YOLO-format bounding-box dataset. Use `dataset.yaml.example` as a template. Detector labels should be cattle, buffalo, goat, sheep, dog, cat, horse. Train: `python train_yolo.py --data dataset.yaml --epochs 80`. Copy `runs/animal_detection/breedwise_detector/weights/best.pt` to `models/yolo_animal.pt`. YOLO detects animal category and location, not breed.
+
+## Phase 3: Breed dataset
+Create `dataset/train/Cattle__Gir/`, `dataset/val/Cattle__Gir/`, etc. Use enough expert-verified images per breed, maintain balanced classes, record source/license, and keep animals/farms separated between train and test to reduce leakage. Start with a small number of breeds before expanding.
+
+## Phase 4: EfficientNet training
+Run `python train_classifier.py --data dataset --epochs 12 --batch-size 16`. Outputs `models/breed_efficientnet.pth` and `models/class_names.json`. Review printed classification report and confusion matrix. Keep an untouched test set for final evaluation.
+
+## Phase 5: Flask integration
+The app reads model paths from `.env`: YOLO_MODEL_PATH, BREED_MODEL_PATH, BREED_CLASSES_PATH. Default paths point to `models/`. Restart Flask after adding weights.
+
+## Phase 6: Weather
+Set `OPENWEATHER_API_KEY` in `.env` using an OpenWeatherMap API key. Browser geolocation permission is required.
+
+## Phase 7: Nearby breed records
+Fill `data/verified_breed_records_template.csv` only with real, traceable, authorized local survey/open-data records. Import: `python import_breed_records.py data/your_records.csv`. Only rows with `verified=1` appear through the nearby API.
+
+## Phase 8: Testing
+Test registration/login/logout, invalid uploads, missing model behavior, trained detector/classifier predictions, category mismatch, weather API success/failure, denied geolocation, verified nearby record radius filtering, and inference on unseen animals/farms. Report class-wise precision, recall, F1, confusion matrix, and inference time.
+
+## Deployment security
+Set a strong SECRET_KEY, disable Flask debug mode, add HTTPS, CSRF protection, rate limiting, upload scanning/retention controls, admin authorization, and database backups. Development server is not production-ready.

@@ -1,0 +1,438 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container py-4">
+
+    <h2 class="fw-bold mb-4">Animal Breed Analysis</h2>
+
+    <!-- UPLOADED IMAGE -->
+    <div class="row g-4">
+
+        <div class="col-lg-5">
+            <img
+                class="result-img w-100"
+                src="{{ url_for('uploaded_file', filename=image_name) }}"
+                alt="Uploaded animal image"
+            >
+        </div>
+
+        <div class="col-lg-7">
+
+            <div class="section-card p-4">
+
+                <span class="badge
+                    {% if result.status == 'prediction_available' %}
+                        text-bg-success
+                    {% else %}
+                        text-bg-danger
+                    {% endif %}">
+                    {{ result.status|replace('_', ' ')|title }}
+                </span>
+
+                {% if result.status == 'prediction_available' %}
+
+                    <h3 class="mt-3">
+                        {{ result.animal_category }}
+                    </h3>
+
+                    <div class="result-line">
+                        <span>Predicted breed</span>
+                        <strong>{{ result.breed or 'Not available' }}</strong>
+                    </div>
+
+                    <div class="result-line">
+                        <span>Breed confidence</span>
+                        <strong>
+                            {{ result.confidence }}%
+                        </strong>
+                    </div>
+
+                    <div class="result-line">
+                        <span>Detection confidence</span>
+                        <strong>
+                            {{ result.detection_confidence }}%
+                        </strong>
+                    </div>
+
+                    <div class="result-line">
+                        <span>Crossbreed</span>
+                        <strong>{{ result.crossbreed or 'Not assessed' }}</strong>
+                    </div>
+
+                    <p class="mt-3">{{ result.message }}</p>
+
+                    {% if result.confidence is not none and result.confidence < 50 %}
+                        <div class="alert alert-danger mt-3">
+                            <strong>Low-confidence prediction</strong>
+                            <p class="mb-0">
+                                Upload a clearer image showing the animal's
+                                full body and head. This breed prediction
+                                should not be treated as confirmed.
+                            </p>
+                        </div>
+
+                    {% elif result.confidence is not none and result.confidence < 75 %}
+                        <div class="alert alert-warning mt-3">
+                            <strong>Moderate-confidence prediction</strong>
+                            <p class="mb-0">
+                                Verify this prediction using physical
+                                characteristics and an animal breed expert.
+                            </p>
+                        </div>
+                    {% endif %}
+
+                {% else %}
+
+                    <div class="alert alert-danger mt-4 p-4">
+                        <h3 class="fw-bold">Invalid or Unsupported Image!</h3>
+
+                        <p>{{ result.message or
+                            'The uploaded image could not be identified.' }}</p>
+
+                        <p class="mb-0">
+                            BreedWise AI currently supports only
+                            <strong>Cattle and Buffalo</strong>.
+                            Please upload a clear photograph of either animal.
+                        </p>
+                    </div>
+
+                    <a class="btn btn-primary"
+                       href="{{ url_for('identify') }}">
+                        Upload Another Image
+                    </a>
+
+                {% endif %}
+
+            </div>
+        </div>
+    </div>
+
+
+    {% if result.status == 'prediction_available' %}
+
+    <!-- 1. BREED LOCATION -->
+    <div class="section-card p-4 mt-4">
+
+        <h4 class="fw-bold">
+            1. Breed Location and Native Region
+        </h4>
+
+        {% if breed_record %}
+
+            <p class="text-secondary">
+                Official catalogue information for this predicted breed.
+            </p>
+
+            <div class="result-line">
+                <span>Breed name</span>
+                <strong>{{ breed_record['breed'] }}</strong>
+            </div>
+
+            <div class="result-line">
+                <span>Animal category</span>
+                <strong>{{ breed_record['animal_category'] }}</strong>
+            </div>
+
+            <div class="result-line">
+                <span>Native home tract</span>
+                <strong>
+                    {{ breed_record['home_tract'] or 'Not available' }}
+                </strong>
+            </div>
+
+            <div class="result-line">
+                <span>Accession number</span>
+                <strong>
+                    {{ breed_record['accession_number'] or 'N/A' }}
+                </strong>
+            </div>
+
+            {% if breed_record['home_tract'] %}
+                <a
+                    class="btn btn-outline-success mt-3"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href="https://www.google.com/maps/search/?api=1&query={{ breed_record['home_tract']|urlencode }}"
+                >
+                    Explore Native Region on Map
+                </a>
+            {% endif %}
+
+            {% if breed_record['source_url'] %}
+                <a
+                    class="btn btn-outline-primary mt-3"
+                    href="{{ breed_record['source_url'] }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Official Breed Source
+                </a>
+            {% endif %}
+
+            <div class="alert alert-info mt-3 mb-0">
+                The home tract is the traditionally documented native
+                region of this breed. It does not confirm the uploaded
+                animal's actual location or breed purity.
+            </div>
+
+        {% else %}
+
+            <div class="alert alert-warning">
+                No matching official catalogue record was found.
+                Please verify the predicted breed.
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- 2. NATIVE BREED REGION WEATHER -->
+    <div class="section-card p-4 mt-4">
+
+        <h4 class="fw-bold">
+            2. Native Breed Region Weather and Animal Care
+        </h4>
+
+        <p class="text-secondary">
+            Weather information is based on the predicted breed's documented
+            native home tract, not the user's GPS or current location.
+        </p>
+
+        <div class="border rounded p-3 mb-3">
+            <h5 class="fw-bold">Breed Native Region</h5>
+            {% if breed_record and breed_record['home_tract'] %}
+                <div class="result-line">
+                    <span>Predicted breed</span>
+                    <strong>{{ breed_record['breed'] }}</strong>
+                </div>
+                <div class="result-line">
+                    <span>Native home tract</span>
+                    <strong id="nativeHomeTract">{{ breed_record['home_tract'] }}</strong>
+                </div>
+            {% else %}
+                <p class="text-warning mb-0">
+                    Native home tract is not available in the breed catalogue.
+                    Native-region weather cannot be retrieved for this result.
+                </p>
+            {% endif %}
+        </div>
+
+        <div id="nativeWeatherResult" class="mt-3" aria-live="polite">
+            <p class="text-secondary mb-0">
+                {% if breed_record and breed_record['home_tract'] %}
+                    Loading weather for the breed's native region...
+                {% else %}
+                    No native-region location is available.
+                {% endif %}
+            </p>
+        </div>
+
+        <hr>
+
+        <h5 class="fw-bold">General Weather Care</h5>
+        <ul>
+            <li><strong>Hot weather:</strong> Provide shade, clean drinking water and ventilation.</li>
+            <li><strong>Rainy weather:</strong> Provide dry shelter and clean bedding.</li>
+            <li><strong>Cold weather:</strong> Protect young and vulnerable animals from cold winds.</li>
+            <li><strong>Humidity:</strong> Maintain clean, dry and well-ventilated housing.</li>
+        </ul>
+
+        <div class="alert alert-warning mb-0">
+            Weather represents the selected native-region reference location.
+            It may not match conditions on the individual farm. Breed-specific
+            care limits should be checked with a qualified veterinarian.
+        </div>
+
+    </div>
+
+    <!-- 3. PHYSICAL CHARACTERISTICS -->
+    <div class="section-card p-4 mt-4">
+
+        <h4 class="fw-bold">
+            3. How to Identify This Breed Physically
+        </h4>
+
+        <p class="text-secondary">
+            Compare different physical characteristics to understand
+            the predicted breed. One feature alone cannot confirm breed identity.
+        </p>
+
+        {% if profile %}
+
+            <div class="result-line">
+                <span>Coat colour</span>
+                <strong>{{ profile.colour }}</strong>
+            </div>
+
+            <div class="result-line">
+                <span>Head and face</span>
+                <strong>{{ profile.head }}</strong>
+            </div>
+
+            <div class="result-line">
+                <span>Horn structure</span>
+                <strong>{{ profile.horns }}</strong>
+            </div>
+
+            <div class="result-line">
+                <span>Body structure</span>
+                <strong>{{ profile.body }}</strong>
+            </div>
+
+            <div class="result-line">
+                <span>Ear characteristics</span>
+                <strong>{{ profile.ears }}</strong>
+            </div>
+
+            <p class="text-secondary mt-3">
+                {{ profile.note }}
+            </p>
+
+        {% else %}
+
+            <div class="alert alert-info">
+                A verified physical-characteristics profile is
+                not yet available for this breed. Do not use
+                guessed characteristics to confirm the prediction.
+            </div>
+
+        {% endif %}
+
+        <h5 class="fw-bold mt-4">
+            Important Physical Features to Observe
+        </h5>
+
+        <div class="row g-3">
+
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100">
+                    <h6 class="fw-bold">Head and Face</h6>
+                    <p class="text-secondary mb-0">
+                        Forehead, face length, muzzle and head shape.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100">
+                    <h6 class="fw-bold">Horns and Ears</h6>
+                    <p class="text-secondary mb-0">
+                        Horn direction, curvature, thickness and ear shape.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100">
+                    <h6 class="fw-bold">Body and Colour</h6>
+                    <p class="text-secondary mb-0">
+                        Coat colour, body size, back, legs and tail.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- FINAL WARNING -->
+    <div class="alert alert-warning mt-4">
+        AI confidence is not proof of breed purity.
+        Final breed identification should be verified by an animal
+        breed expert.
+    </div>
+
+    <a class="btn btn-primary" href="{{ url_for('identify') }}">
+        Analyze Another Image
+    </a>
+
+    {% endif %}
+
+</div>
+
+
+<!-- NATIVE BREED REGION WEATHER JAVASCRIPT -->
+{% if result.status == 'prediction_available' and breed_record and breed_record['home_tract'] %}
+<script>
+document.addEventListener("DOMContentLoaded", async function () {
+    const output = document.getElementById("nativeWeatherResult");
+    const nativeLocation = {{ (breed_record['home_tract'] or '')|tojson }};
+
+    if (!nativeLocation.trim()) {
+        output.textContent = "Native home tract is not available.";
+        return;
+    }
+
+    output.textContent = `Loading weather for ${nativeLocation}...`;
+
+    try {
+        const params = new URLSearchParams({ location: nativeLocation });
+        const response = await fetch(`/api/breed-weather?${params}`);
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Could not load native-region weather.");
+        }
+
+        const card = document.createElement("div");
+        card.className = "border rounded p-3";
+
+        const title = document.createElement("h5");
+        title.className = "fw-bold";
+        title.textContent = `Weather for ${data.native_location || nativeLocation}`;
+        card.appendChild(title);
+
+        if (data.reference_note) {
+            const note = document.createElement("p");
+            note.className = "small text-secondary";
+            note.textContent = data.reference_note;
+            card.appendChild(note);
+        }
+
+        const row = document.createElement("div");
+        row.className = "row g-3 mt-1";
+
+        const fields = [
+            ["Temperature", `${data.temperature ?? "N/A"} °C`],
+            ["Feels like", `${data.feels_like ?? "N/A"} °C`],
+            ["Humidity", `${data.humidity ?? "N/A"}%`],
+            ["Wind speed", `${data.wind_speed ?? "N/A"} m/s`],
+            ["Pressure", `${data.pressure ?? "N/A"} hPa`]
+        ];
+
+        fields.forEach(([label, value]) => {
+            const column = document.createElement("div");
+            column.className = "col-6 col-md-4";
+
+            const heading = document.createElement("strong");
+            heading.textContent = label;
+
+            const detail = document.createElement("p");
+            detail.className = "mb-0";
+            detail.textContent = value;
+
+            column.append(heading, detail);
+            row.appendChild(column);
+        });
+
+        card.appendChild(row);
+
+        const condition = document.createElement("p");
+        condition.className = "mt-3 mb-0 text-capitalize";
+        condition.textContent = `Condition: ${data.weather || "Unavailable"}`;
+        card.appendChild(condition);
+
+        output.replaceChildren(card);
+    } catch (error) {
+        output.textContent = error.message;
+    }
+});
+
+</script>
+{% endif %}
+
+{% endblock %}

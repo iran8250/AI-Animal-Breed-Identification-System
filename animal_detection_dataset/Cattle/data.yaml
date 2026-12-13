@@ -1,0 +1,13 @@
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 32
+names: ['Alambadi', 'Amrit Mahal', 'Banni', 'Bargur', 'Brown Swiss', 'Dangi', 'Deoni', 'Gir', 'Guernsey', 'Hallikar', 'Hariana', 'Holstein Friesian', 'Jaffarabadi', 'Jersey', 'Kangayam', 'Kankrej', 'Kasaragod', 'Khillari', 'Malnad Gidda', 'Nagori', 'Nagpuri', 'Nili-Ravi', 'Nimari', 'Ongole', 'Pulikulam', 'Red Dane', 'Red Sindhi', 'Sahiwal', 'Tharparkar', 'Toda', 'Umblachery', 'Vechur']
+
+roboflow:
+  workspace: breeddetection
+  project: cattle-breed-9rfl6
+  version: 14
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/breeddetection/cattle-breed-9rfl6/dataset/14

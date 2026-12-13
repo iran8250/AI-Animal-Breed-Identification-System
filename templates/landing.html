@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero p-5 rounded-4"><div class="row align-items-center"><div class="col-lg-7">
+<span class="eyebrow">SMART ANIMAL INSIGHTS</span><h1 class="display-4 fw-bold mt-3">Understand animal breeds with AI.</h1>
+<p class="lead mt-3">Upload an animal image, explore breed information and check local weather from one simple workspace.</p>
+<a class="btn btn-light btn-lg mt-3 me-2" href="{{ url_for('register') }}">Get started</a><a class="btn btn-outline-light btn-lg mt-3" href="{{ url_for('login') }}">Sign in</a>
+</div><div class="col-lg-5 text-center display-1">🐄 🐃 🐐</div></div></section>
+<div class="row g-3 mt-3">{% for icon,title,desc in [('📷','Image identification','Upload a clear animal photo for AI analysis.'),('📍','Location dashboard','View your position and available regional breed data.'),('🌦️','Local weather','Check temperature, humidity and conditions.') ] %}
+<div class="col-md-4"><div class="feature-card h-100"><div class="fs-2">{{icon}}</div><h5 class="mt-3">{{title}}</h5><p class="text-secondary mb-0">{{desc}}</p></div></div>{% endfor %}</div>
+{% endblock %}

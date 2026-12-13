@@ -1,0 +1,14 @@
+path: C:/your/path/animal_detection_dataset
+
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: cattle
+  1: buffalo
+  2: goat
+  3: sheep
+  4: dog
+  5: cat
+  6: horse

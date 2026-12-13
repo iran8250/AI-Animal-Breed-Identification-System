@@ -1,0 +1,430 @@
+
+{% extends "base.html" %}
+
+{% block head %}
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<style>
+    #map {
+        height: 460px;
+        width: 100%;
+        border-radius: 16px;
+        z-index: 1;
+    }
+
+    .info-card {
+        background: white;
+        border: 1px solid #e5ece8;
+        border-radius: 16px;
+        padding: 20px;
+        margin-bottom: 16px;
+        box-shadow: 0 5px 20px rgba(0,0,0,.035);
+    }
+
+    .weather-value {
+        font-size: 28px;
+        font-weight: 700;
+        color: #146c52;
+    }
+
+    .record-item {
+        border-bottom: 1px solid #edf0ee;
+        padding: 12px 0;
+    }
+
+    .record-item:last-child {
+        border-bottom: none;
+    }
+
+    .muted {
+        color: #718078;
+        font-size: 13px;
+    }
+
+    #loc {
+        overflow-wrap: anywhere;
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<div class="mb-4">
+    <span class="eyebrow">REGIONAL ANIMAL INTELLIGENCE</span>
+    <h2 class="fw-bold mt-1">Nearby Breeds & Local Weather</h2>
+    <p class="text-secondary">
+        Discover nearby cattle and buffalo breed records
+        and check your local weather conditions.
+    </p>
+</div>
+
+<div class="row g-3">
+
+    <!-- MAP -->
+    <div class="col-lg-7">
+        <div class="section-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Location Map</h5>
+                <span class="badge text-bg-success">Interactive map</span>
+            </div>
+
+            <div id="map"></div>
+
+            <p class="muted mt-3 mb-0">
+                Allow browser location permission to view your location
+                and nearby verified breed records.
+            </p>
+        </div>
+    </div>
+
+    <!-- LOCATION AND WEATHER -->
+    <div class="col-lg-5">
+
+        <div class="info-card">
+            <h5 class="fw-bold">Your Location</h5>
+
+            <p id="loc" class="text-secondary">
+                Location not requested yet.
+            </p>
+
+            <button id="go" class="btn btn-primary w-100">
+                Use My Current Location
+            </button>
+
+            <p id="locationError" class="text-danger small mt-2 mb-0"></p>
+        </div>
+
+        <div class="info-card">
+            <h5 class="fw-bold">Live Weather</h5>
+
+            <div id="weather">
+                <p class="text-secondary mb-0">
+                    Waiting for location...
+                </p>
+            </div>
+        </div>
+
+        <div class="info-card">
+            <h5 class="fw-bold">Nearby Search</h5>
+
+            <label for="radius" class="form-label">
+                Search radius
+            </label>
+
+            <select id="radius" class="form-select">
+                <option value="10">10 km</option>
+                <option value="25">25 km</option>
+                <option value="50" selected>50 km</option>
+                <option value="100">100 km</option>
+                <option value="200">200 km</option>
+            </select>
+
+            <button id="searchAgain" class="btn btn-outline-primary w-100 mt-3" disabled>
+                Search Nearby Breeds
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<!-- BREED RECORDS -->
+<div class="section-card mt-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Verified Nearby Breed Records</h5>
+        <span id="recordCount" class="badge text-bg-secondary">
+            0 records
+        </span>
+    </div>
+
+    <div id="records">
+        <p class="text-secondary mb-0">
+            Use your current location to find nearby breed records.
+        </p>
+    </div>
+
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const map = L.map("map").setView([20.5, 78.9], 5);
+
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors"
+}).addTo(map);
+
+let userMarker = null;
+let breedMarkers = [];
+let currentLat = null;
+let currentLon = null;
+
+const locationText = document.getElementById("loc");
+const locationError = document.getElementById("locationError");
+const weatherBox = document.getElementById("weather");
+const recordsBox = document.getElementById("records");
+const recordCount = document.getElementById("recordCount");
+const radiusSelect = document.getElementById("radius");
+const searchButton = document.getElementById("searchAgain");
+
+
+function clearBreedMarkers() {
+    breedMarkers.forEach(marker => map.removeLayer(marker));
+    breedMarkers = [];
+}
+
+
+
+function showWeather(data) {
+    // Handle missing API configuration or API errors
+    if (!data.success) {
+        weatherBox.textContent =
+            data.error || "Unable to load weather information.";
+        return;
+    }
+
+    weatherBox.replaceChildren();
+
+    const place = document.createElement("p");
+    place.className = "text-secondary mb-1";
+    place.textContent = data.city || "Your location";
+
+    const temperature = document.createElement("div");
+    temperature.className = "weather-value";
+    temperature.textContent =
+        data.temperature != null
+            ? `${data.temperature} °C`
+            : "Unavailable";
+
+    const condition = document.createElement("p");
+    condition.className = "text-capitalize mb-3";
+    condition.textContent = data.weather || "Unavailable";
+
+    const humidity = document.createElement("p");
+    humidity.textContent =
+        `Humidity: ${data.humidity ?? "Unavailable"}%`;
+
+    const feels = document.createElement("p");
+    feels.textContent =
+        `Feels like: ${data.feels_like ?? "Unavailable"} °C`;
+
+    const wind = document.createElement("p");
+    wind.textContent =
+        `Wind speed: ${data.wind_speed ?? "Unavailable"} m/s`;
+
+    const pressure = document.createElement("p");
+    pressure.textContent =
+        `Pressure: ${data.pressure ?? "Unavailable"} hPa`;
+
+    weatherBox.append(
+        place,
+        temperature,
+        condition,
+        humidity,
+        feels,
+        wind,
+        pressure
+    );
+}
+
+
+async function loadWeather() {
+    weatherBox.textContent = "Loading weather...";
+
+    try {
+        const params = new URLSearchParams({
+            lat: currentLat,
+            lon: currentLon
+        });
+
+        const response = await fetch(`/api/weather?${params}`);
+
+        if (!response.ok) {
+            throw new Error(`Weather request failed (${response.status})`);
+        }
+
+        const data = await response.json();
+        showWeather(data);
+
+    } catch (error) {
+        weatherBox.textContent = error.message;
+    }
+}
+
+
+async function loadNearbyBreeds() {
+    const radius = radiusSelect.value;
+
+    recordsBox.textContent = "Searching nearby verified breed records...";
+    recordCount.textContent = "Searching...";
+
+    clearBreedMarkers();
+
+    try {
+        const params = new URLSearchParams({
+            lat: currentLat,
+            lon: currentLon,
+            radius_km: radius
+        });
+
+        const response = await fetch(`/api/nearby-breeds?${params}`);
+
+        if (!response.ok) {
+            throw new Error(`Breed search failed (${response.status})`);
+        }
+
+        const data = await response.json();
+
+        if (!data.records || data.records.length === 0) {
+            recordsBox.textContent =
+                `No verified breed records found within ${radius} km. ` +
+                "Add verified records to the project database to display them.";
+
+            recordCount.textContent = "0 records";
+            return;
+        }
+
+        recordsBox.replaceChildren();
+
+        recordCount.textContent = `${data.count} records`;
+
+        data.records.forEach(record => {
+
+            // Add record marker to map
+            const marker = L.marker([
+                record.latitude,
+                record.longitude
+            ]).addTo(map);
+
+            const popup = document.createElement("div");
+            const heading = document.createElement("strong");
+            heading.textContent =
+                `${record.animal_category}: ${record.breed}`;
+
+            const village = document.createElement("p");
+            village.textContent =
+                record.village || record.district || "Location unavailable";
+
+            const distance = document.createElement("p");
+            distance.textContent = `${record.distance_km} km away`;
+
+            popup.append(heading, village, distance);
+            marker.bindPopup(popup);
+
+            breedMarkers.push(marker);
+
+            // Add record to list
+            const item = document.createElement("div");
+            item.className = "record-item";
+
+            const title = document.createElement("h6");
+            title.className = "fw-bold mb-1";
+            title.textContent =
+                `${record.animal_category} - ${record.breed}`;
+
+            const place = document.createElement("p");
+            place.className = "text-secondary mb-1";
+            place.textContent =
+                `${record.village || ""} ${record.district || ""} ${record.state || ""}`;
+
+            const details = document.createElement("small");
+            details.className = "muted";
+            details.textContent =
+                `${record.distance_km} km away | Source: ${record.source || "Not provided"}`;
+
+            item.append(title, place, details);
+            recordsBox.appendChild(item);
+        });
+
+    } catch (error) {
+        recordsBox.textContent = error.message;
+        recordCount.textContent = "Unavailable";
+    }
+}
+
+
+function useLocation() {
+
+    locationError.textContent = "";
+
+    if (!navigator.geolocation) {
+        locationText.textContent =
+            "Geolocation is not supported by this browser.";
+        return;
+    }
+
+    locationText.textContent = "Requesting location permission...";
+    weatherBox.textContent = "Waiting for location...";
+
+    navigator.geolocation.getCurrentPosition(
+
+        async position => {
+
+            currentLat = position.coords.latitude;
+            currentLon = position.coords.longitude;
+
+            locationText.textContent =
+                `Latitude: ${currentLat.toFixed(5)}, ` +
+                `Longitude: ${currentLon.toFixed(5)}`;
+
+            map.setView([currentLat, currentLon], 11);
+
+            if (userMarker) {
+                map.removeLayer(userMarker);
+            }
+
+            userMarker = L.marker([
+                currentLat,
+                currentLon
+            ]).addTo(map).bindPopup("Your current location");
+
+            searchButton.disabled = false;
+
+            await Promise.all([
+                loadWeather(),
+                loadNearbyBreeds()
+            ]);
+
+        },
+
+        error => {
+
+            const messages = {
+                1: "Location permission denied. Allow location access in your browser settings.",
+                2: "Your location is currently unavailable.",
+                3: "Location request timed out. Please try again."
+            };
+
+            locationText.textContent = "Could not access location.";
+            locationError.textContent =
+                messages[error.code] || "An unknown location error occurred.";
+        },
+
+        {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 60000
+        }
+    );
+}
+
+
+document.getElementById("go").addEventListener("click", useLocation);
+
+searchButton.addEventListener("click", () => {
+    if (currentLat !== null && currentLon !== null) {
+        loadNearbyBreeds();
+    }
+});
+</script>
+
+{% endblock %}

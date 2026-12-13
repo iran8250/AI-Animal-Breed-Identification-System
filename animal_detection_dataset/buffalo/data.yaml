@@ -1,0 +1,13 @@
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 3
+names: ['Nili Ravi', 'jafarawadi', 'murrah']
+
+roboflow:
+  workspace: animals-5kmqk
+  project: buffalo-l6hxb
+  version: 3
+  license: CC BY 4.0
+  url: https://universe.roboflow.com/animals-5kmqk/buffalo-l6hxb/dataset/3
