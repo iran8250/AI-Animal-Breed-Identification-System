@@ -170,7 +170,7 @@ def identify():
         flash("Supported formats: JPG, JPEG, PNG and WEBP.", "danger")
         return redirect(url_for("identify"))
 
-    filename = f"{uuid.uuid4().hex}_{secure_filename(uploaded.filename)}"
+    filename = f"{uuid.uuid4().hex}.jpg"
     image_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
 
     try:
@@ -441,4 +441,4 @@ def uploaded_file(filename):
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=os.getenv("FLASK_DEBUG", "false").lower() == "true")
