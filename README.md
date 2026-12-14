@@ -1,4 +1,4 @@
-# BreedWise AI — Phases 2–8 Development Pack
+# BreedWise AI — Phases Development Pack
 
 ## Implemented source code
 Flask + SQLite app, YOLO inference integration, EfficientNet-B0 classifier integration, YOLO and EfficientNet training scripts, weather API, Leaflet map, verified nearby-record API and CSV importer.
