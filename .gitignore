@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+
+# Local database and uploads
+animal_breed.db
+instance/
+uploads/*
+
+# Model weights and datasets (store large/private assets outside Git)
+models/*.pt
+models/*.pth
+dataset/
+runs/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
