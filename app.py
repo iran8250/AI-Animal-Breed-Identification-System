@@ -11,6 +11,7 @@ from ai_service import identify_animal
 import requests
 from math import radians, sin, cos, sqrt, atan2
 from weather_service import get_weather, get_weather_for_native_region
+import sqlite3
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -48,17 +49,47 @@ def register():
             return render_template("auth.html", mode="register")
         db = get_db()
         try:
-            db.execute("INSERT INTO users(name,email,password_hash,created_at) VALUES(?,?,?,?)",
-                       (name, email, generate_password_hash(password), datetime.utcnow().isoformat()))
+            db.execute(
+                """
+                INSERT INTO users(name, email, password_hash, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    name,
+                    email,
+                    generate_password_hash(password),
+                    datetime.utcnow().isoformat()
+                )
+            )
+
             db.commit()
-            user = db.execute("SELECT id,name FROM users WHERE email=?", (email,)).fetchone()
-            session["user_id"], session["user_name"] = user["id"], user["name"]
+
+            user = db.execute(
+                "SELECT id, name FROM users WHERE email = ?",
+                (email,)
+            ).fetchone()
+
+            session["user_id"] = user["id"]
+            session["user_name"] = user["name"]
+
             return redirect(url_for("dashboard"))
+
+        except sqlite3.IntegrityError as exc:
+            db.rollback()
+            app.logger.exception("Registration database integrity error")
+
+            if "UNIQUE constraint failed: users.email" in str(exc):
+                flash("This email is already registered. Please log in.", "warning")
+            else:
+                flash("Database constraint error. Please check Render logs.", "danger")
+
         except Exception:
-            flash("That email may already be registered.", "danger")
+            db.rollback()
+            app.logger.exception("Unexpected registration error")
+            flash("Registration failed due to a server error.", "danger")
+
         finally:
             db.close()
-    return render_template("auth.html", mode="register")
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -164,16 +195,18 @@ def identify():
                 db.close()
 
         db = get_db()
-        db.execute("""INSERT INTO identifications
-            (user_id,image_name,animal_category,breed,confidence,status,created_at)
-            VALUES(?,?,?,?,?,?,?)""",
-            (session["user_id"], filename, result.get("animal_category"),
-             result.get("breed"), result.get("confidence"), result.get("status"),
-             datetime.utcnow().isoformat()))
-        db.commit()
-        record_id = db.execute("SELECT last_insert_rowid() id").fetchone()["id"]
-        db.close()
-        
+
+        user = db.execute(
+            "SELECT id FROM users WHERE id = ?",
+            (session["user_id"],)
+        ).fetchone()
+
+        if not user:
+            db.close()
+            session.clear()
+            flash("Your session expired. Please log in again.", "warning")
+            return redirect(url_for("login"))
+                
         # Get official breed information from the catalogue
         breed_record = None
 
