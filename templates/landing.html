@@ -1,9 +1,9 @@
-{% extends "base.html" %}{% block content %}
-<section class="hero p-5 rounded-4"><div class="row align-items-center"><div class="col-lg-7">
-<span class="eyebrow">SMART ANIMAL INSIGHTS</span><h1 class="display-4 fw-bold mt-3">Understand animal breeds with AI.</h1>
-<p class="lead mt-3">Upload an animal image, explore breed information and check local weather from one simple workspace.</p>
-<a class="btn btn-light btn-lg mt-3 me-2" href="{{ url_for('register') }}">Get started</a><a class="btn btn-outline-light btn-lg mt-3" href="{{ url_for('login') }}">Sign in</a>
-</div><div class="col-lg-5 text-center display-1">🐄 🐃 🐐</div></div></section>
-<div class="row g-3 mt-3">{% for icon,title,desc in [('📷','Image identification','Upload a clear animal photo for AI analysis.'),('📍','Location dashboard','View your position and available regional breed data.'),('🌦️','Local weather','Check temperature, humidity and conditions.') ] %}
-<div class="col-md-4"><div class="feature-card h-100"><div class="fs-2">{{icon}}</div><h5 class="mt-3">{{title}}</h5><p class="text-secondary mb-0">{{desc}}</p></div></div>{% endfor %}</div>
+{% extends "base.html" %}
+{% block title %}BreedWise AI · Smarter livestock insights{% endblock %}
+{% block content %}
+<section class="hero"><div class="row align-items-center g-4"><div class="col-lg-8"><span class="eyebrow">SMART LIVESTOCK INTELLIGENCE</span><h1 class="mt-3">A clearer way to understand animal breeds.</h1><p class="mt-4">Bring AI-assisted animal identification, breed information and regional insights into one simple workspace.</p><div class="d-flex flex-wrap gap-2 mt-4"><a class="btn btn-light btn-lg" href="{{ url_for('register') }}">Get started <span aria-hidden="true">↗</span></a><a class="btn btn-outline-light btn-lg" href="{{ url_for('login') }}">Sign in</a></div><div class="hero-footnote mt-4">Designed to support livestock learning and exploration.</div></div><div class="col-lg-4 text-center"><div class="hero-art" aria-hidden="true">🐄</div><div class="hero-animal-label">AI ANIMAL IDENTIFICATION</div></div></div></section>
+<div class="text-center mt-5 mb-4"><span class="eyebrow">ONE CONNECTED WORKSPACE</span><h2 class="fw-bold mt-2">Useful insights, all in one place</h2><p class="text-secondary">Tools to help you explore animal breeds with confidence.</p></div>
+<div class="row g-3">{% for icon,title,desc in [('📷','AI image identification','Upload a clear animal photo and receive an AI-assisted prediction.'),('📚','Breed information','Explore available cattle and buffalo breed catalogue records.'),('🌦️','Regional insights','View nearby breed records and weather information where available.')] %}
+<div class="col-md-4"><div class="feature-card h-100"><div class="feature-icon">{{ icon }}</div><h5>{{ title }}</h5><p class="text-secondary mb-0">{{ desc }}</p></div></div>{% endfor %}</div>
+<div class="cta-strip mt-4"><div><strong>Ready to explore BreedWise AI?</strong><p class="mb-0 small">Create an account to access your personal workspace.</p></div><a class="btn btn-primary" href="{{ url_for('register') }}">Create your account ↗</a></div>
 {% endblock %}
