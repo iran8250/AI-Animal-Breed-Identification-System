@@ -1,136 +1,29 @@
-
 {% extends "base.html" %}
-
+{% block title %}Overview · BreedWise AI{% endblock %}
 {% block content %}
-
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-    <div>
-        <span class="eyebrow">OVERVIEW</span>
-        <h2 class="fw-bold mt-1">
-            Hello, {{ session.get('user_name') }} 👋
-        </h2>
-        <p class="text-secondary">Your animal intelligence workspace.</p>
-    </div>
-
-    <a class="btn btn-primary" href="{{ url_for('identify') }}">
-        + Identify an animal
-    </a>
+<div class="page-heading">
+  <div><span class="eyebrow">YOUR WORKSPACE</span><h1>Good to see you, {{ session.get('user_name') }}.</h1><p>Here’s an overview of your animal identification activity.</p></div>
+  <a class="btn btn-primary" href="{{ url_for('identify') }}">＋ New identification</a>
 </div>
-
-<!-- Dashboard statistics -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-4"><div class="stat-card h-100"><div class="d-flex justify-content-between align-items-center"><span class="stat-label">TOTAL IDENTIFICATIONS</span><span class="stat-icon">✳</span></div><div class="stat-value">{{ total }}</div><div class="stat-label">Images analyzed by your account</div></div></div>
+  <div class="col-sm-6 col-xl-4"><div class="stat-card h-100"><div class="d-flex justify-content-between align-items-center"><span class="stat-label">AI MODEL STATUS</span><span class="stat-icon">⌁</span></div><div class="stat-value" style="font-size:24px">{% if model_ready %}Ready{% else %}Check setup{% endif %}</div><div class="mt-2">{% if model_ready %}<span class="badge text-bg-success">Model file detected</span>{% else %}<span class="badge text-bg-warning">Model file not found</span>{% endif %}</div><div class="stat-label mt-2">YOLO-based identification pipeline</div></div></div>
+  <div class="col-sm-6 col-xl-4"><div class="stat-card h-100"><div class="d-flex justify-content-between align-items-center"><span class="stat-label">EXPLORE YOUR REGION</span><span class="stat-icon">◎</span></div><div class="stat-value" style="font-size:24px">Local insights</div><div class="stat-label mb-3">Explore nearby breed records and weather.</div><a href="{{ url_for('nearby') }}" class="small fw-bold">Open map & weather ↗</a></div></div>
+</div>
 <div class="row g-3">
-
-    <!-- Total identifications -->
-    <div class="col-md-4">
-        <div class="stat-card h-100">
-            <div class="text-secondary">Total identifications</div>
-            <div class="display-5 fw-bold">{{ total }}</div>
-            <small class="text-secondary">Images analyzed by your account</small>
-        </div>
-    </div>
-
-    <!-- AI model status -->
-    <div class="col-md-4">
-        <div class="stat-card h-100">
-            <div class="text-secondary">AI pipeline</div>
-
-            <div class="h4 mt-2">YOLOv8</div>
-            <p class="mb-2">33 animal breed classes</p>
-
-            {% if model_ready %}
-                <span class="badge text-bg-success">Model ready</span>
-                <small class="d-block text-secondary mt-2">
-                    Direct animal detection and breed identification
-                </small>
-            {% else %}
-                <span class="badge text-bg-danger">Model not found</span>
-                <small class="d-block text-secondary mt-2">
-                    Check YOLO_MODEL_PATH and trained weights
-                </small>
-            {% endif %}
-        </div>
-    </div>
-
-    <!-- Regional insights -->
-    <div class="col-md-4">
-        <div class="stat-card h-100">
-            <div class="text-secondary">Regional insights</div>
-            <div class="h4 mt-2">Map + Weather</div>
-
-            <p class="text-secondary mb-2">
-                Explore nearby cattle and buffalo breed records
-                and local weather.
-            </p>
-
-            <a href="{{ url_for('nearby') }}" class="btn btn-outline-primary btn-sm">
-                Explore Nearby & Weather
-            </a>
-        </div>
-    </div>
-
-</div>
-
-<!-- Recent identifications -->
-<div class="section-card mt-4">
-
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="fw-bold mb-0">Recent identifications</h5>
-        <a href="{{ url_for('history') }}">View history</a>
-    </div>
-
+  <div class="col-xl-8"><section class="section-card h-100">
+    <div class="d-flex justify-content-between align-items-center mb-3"><div><span class="eyebrow">ACTIVITY</span><h5 class="mb-0 mt-1">Recent identifications</h5></div><a href="{{ url_for('history') }}" class="small fw-bold">View all ↗</a></div>
     {% if recent %}
-
-    <div class="table-responsive">
-        <table class="table align-middle">
-
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Animal</th>
-                    <th>Breed</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                {% for r in recent %}
-                <tr>
-                    <td>{{ r.created_at[:16] }}</td>
-
-                    <td>{{ r.animal_category or '—' }}</td>
-
-                    <td>{{ r.breed or 'Not available' }}</td>
-
-                    <td>
-                        {% if r.status == 'prediction_available' %}
-                            <span class="badge text-bg-success">
-                                Prediction available
-                            </span>
-                        {% elif r.status %}
-                            <span class="badge text-bg-secondary">
-                                {{ r.status }}
-                            </span>
-                        {% else %}
-                            <span class="badge text-bg-warning">
-                                Pending
-                            </span>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-
-        </table>
-    </div>
-
-    {% else %}
-
-    <p class="text-secondary mb-0">
-        No images analyzed yet. Start by uploading an animal image.
-    </p>
-
-    {% endif %}
-
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Animal</th><th>Predicted breed</th><th>Status</th></tr></thead><tbody>
+    {% for r in recent %}<tr><td class="text-secondary">{{ r.created_at[:16] }}</td><td><strong>{{ r.animal_category or '—' }}</strong></td><td>{{ r.breed or 'Not available' }}</td><td>{% if r.status == 'prediction_available' %}<span class="badge text-bg-success">Available</span>{% elif r.status %}<span class="badge text-bg-secondary">{{ r.status|replace('_',' ')|title }}</span>{% else %}<span class="badge text-bg-warning">Pending</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<div class="empty-state"><div class="empty-icon">✳</div><strong>No identifications yet</strong><p class="small mt-2 mb-3">Upload an animal photo to create your first record.</p><a class="btn btn-primary btn-sm" href="{{ url_for('identify') }}">Identify an animal</a></div>{% endif %}
+  </section></div>
+  <div class="col-xl-4"><section class="section-card h-100"><span class="eyebrow">QUICK ACTIONS</span><h5 class="mt-1 mb-3">What would you like to do?</h5>
+    <a class="quick-action" href="{{ url_for('identify') }}"><span class="quick-action-icon">✳</span><span><strong>Identify an animal</strong><small>Analyze a cattle or buffalo image</small></span><b>↗</b></a>
+    <a class="quick-action" href="{{ url_for('breeds') }}"><span class="quick-action-icon">◇</span><span><strong>Browse breed library</strong><small>Explore available breed records</small></span><b>↗</b></a>
+    <a class="quick-action" href="{{ url_for('nearby') }}"><span class="quick-action-icon">◎</span><span><strong>Nearby & weather</strong><small>View regional information</small></span><b>↗</b></a>
+    <div class="notice-note mt-3">AI predictions are preliminary insights and should be verified by a qualified animal breed expert.</div>
+  </section></div>
 </div>
-
 {% endblock %}
