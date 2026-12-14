@@ -1,8 +1,12 @@
-{% extends "base.html" %}{% block title %}{{ 'Create account' if mode=='register' else 'Login' }}{% endblock %}
-{% block content %}<div class="auth-card mx-auto"><h2 class="fw-bold">{{ 'Create your account' if mode=='register' else 'Welcome back' }}</h2><p class="text-secondary">Access your animal identification workspace.</p>
-<form method="post">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if mode=='register' %}<label class="form-label">Full name</label><input class="form-control mb-3" name="name" required>{% endif %}
-<label class="form-label">Email</label><input class="form-control mb-3" type="email" name="email" required>
-<label class="form-label">Password</label><input class="form-control mb-4" type="password" name="password" minlength="8" required>
-<button class="btn btn-primary w-100">{{ 'Create account' if mode=='register' else 'Login' }}</button></form>
-<p class="mt-3 mb-0 text-secondary">{% if mode=='register' %}Already registered? <a href="{{url_for('login')}}">Login</a>{% else %}New here? <a href="{{url_for('register')}}">Create account</a>{% endif %}</p></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}{{ 'Create account' if mode=='register' else 'Sign in' }} · BreedWise AI{% endblock %}
+{% block content %}
+<div class="auth-layout"><div class="auth-intro"><span class="eyebrow">WELCOME TO BREEDWISE AI</span><h1>{{ 'Start your livestock intelligence workspace.' if mode=='register' else 'Welcome back to your workspace.' }}</h1><p>Explore AI-assisted animal identification, breed information and regional insights in one place.</p><div class="auth-benefit"><span>✳</span><div><strong>AI-assisted identification</strong><small>Analyze clear cattle and buffalo images.</small></div></div><div class="auth-benefit"><span>◷</span><div><strong>Your history, in one place</strong><small>Return to your saved identification records.</small></div></div></div>
+<div class="auth-card"><div class="auth-card-mark">B</div><h2>{{ 'Create your account' if mode=='register' else 'Sign in' }}</h2><p class="text-secondary mb-4">{{ 'Set up your account to get started.' if mode=='register' else 'Enter your details to continue.' }}</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if mode=='register' %}<label class="form-label" for="fullName">Full name</label><input id="fullName" class="form-control mb-3" name="name" autocomplete="name" required>{% endif %}
+<label class="form-label" for="email">Email address</label><input id="email" class="form-control mb-3" type="email" name="email" autocomplete="email" required>
+<label class="form-label" for="password">Password</label><input id="password" class="form-control mb-4" type="password" name="password" minlength="8" autocomplete="{{ 'new-password' if mode=='register' else 'current-password' }}" required>
+<button class="btn btn-primary w-100 py-3" type="submit">{{ 'Create account' if mode=='register' else 'Sign in to workspace' }} <span aria-hidden="true">→</span></button></form>
+<p class="mt-4 mb-0 text-secondary small">{% if mode=='register' %}Already have an account? <a class="fw-bold" href="{{url_for('login')}}">Sign in</a>{% else %}New to BreedWise AI? <a class="fw-bold" href="{{url_for('register')}}">Create an account</a>{% endif %}</p></div></div>
+{% endblock %}
