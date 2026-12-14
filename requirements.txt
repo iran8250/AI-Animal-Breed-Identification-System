@@ -1,12 +1,18 @@
 Flask>=3.0,<4
-Werkzeug>=3.0
-Pillow>=10.0
-requests>=2.31
-python-dotenv>=1.0
-ultralytics>=8.2
-torch>=2.2
-torchvision>=0.17
-scikit-learn>=1.4
-pytest>=8.0
-gunicorn
 Flask-WTF>=1.2,<2
+Werkzeug>=3.0,<4
+Pillow>=10.0,<12
+requests>=2.31,<3
+python-dotenv>=1.0,<2
+
+# Keep the deployment CPU-only; avoids downloading CUDA/NVIDIA packages on Render.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
+
+# Pin Ultralytics to a version compatible with the pinned PyTorch pair.
+ultralytics==8.3.40
+numpy>=1.26,<2
+scikit-learn>=1.4,<2
+
+gunicorn>=22,<24
