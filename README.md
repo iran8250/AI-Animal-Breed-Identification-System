@@ -39,3 +39,27 @@ Test registration/login/logout, invalid uploads, missing model behavior, trained
 
 ## Deployment security
 Set a strong SECRET_KEY, disable Flask debug mode, add HTTPS, CSRF protection, rate limiting, upload scanning/retention controls, admin authorization, and database backups. Development server is not production-ready.
+
+## Authentication and recent reliability fixes
+
+- Passwords are stored as Werkzeug password hashes, never as plain text.
+- Browser login uses Flask's signed session cookie; this project does not issue JWT access or refresh tokens.
+- Registration now returns a response on GET and on failed POST requests.
+- Login and registration rotate the session contents before setting the authenticated user.
+- Login, registration, image upload, and logout forms use Flask-WTF CSRF protection.
+- Logout is POST-only.
+- Successful and unsuccessful AI analysis outcomes are stored in the signed-in user's identification history.
+- Uploaded images are normalized to JPEG before being stored, and the saved filename is unique.
+- Production session cookies use HttpOnly, Secure (when production is detected), and SameSite=Lax settings.
+
+### Deployment environment
+
+Install dependencies with `pip install -r requirements.txt`. Configure these variables in the hosting dashboard:
+
+- `SECRET_KEY`: required in production; use a long random secret and keep it private.
+- `OPENWEATHER_API_KEY`: optional, needed for OpenWeatherMap features.
+- `YOLO_MODEL_PATH`, `BREED_MODEL_PATH`, `BREED_CLASSES_PATH`: paths to the trained model assets.
+
+The included `Procfile` starts Gunicorn. The included `runtime.txt` selects Python 3.12.8.
+
+**Important for hosting:** this repository currently uses SQLite at `animal_breed.db`. On hosts with an ephemeral filesystem, SQLite records and uploaded images can be lost when the instance is replaced or restarted. Configure a persistent disk and store the database/uploads there, or migrate to a managed PostgreSQL database before relying on this app for durable user data. Do not commit real API keys, `.env` files, user databases, uploads, or private model weights.
