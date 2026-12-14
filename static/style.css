@@ -18,3 +18,20 @@
 .auth-benefit{display:flex;align-items:center;gap:13px;margin-top:24px}.auth-benefit>span{width:38px;height:38px;border-radius:12px;background:var(--green-soft);color:var(--green-dark);display:grid;place-items:center;font-size:18px}.auth-benefit div{display:grid;gap:3px}.auth-benefit strong{font-size:12px}.auth-benefit small{font-size:11px;color:var(--muted)}
 .auth-card-mark{width:42px;height:42px;border-radius:13px;background:var(--green-soft);color:var(--green-dark);display:grid;place-items:center;font:800 22px Manrope;margin-bottom:18px}
 @media(max-width:767.98px){.auth-layout{grid-template-columns:1fr;gap:22px;margin:0}.auth-intro{padding:5px 4px}.auth-intro h1{font-size:30px}.auth-intro .auth-benefit{display:none}.cta-strip{align-items:flex-start;flex-direction:column}.history-search{width:100%}}
+
+
+/* Prediction result page */
+.result-page{max-width:1180px}
+.result-page>h2{font:800 clamp(25px,3vw,34px) Manrope,sans-serif;letter-spacing:-.8px;margin-bottom:24px!important;color:var(--ink)}
+.result-page .result-img{display:block;max-height:470px;object-fit:cover;border-radius:20px;border:1px solid var(--line);background:#f1f5f3;box-shadow:var(--shadow)}
+.result-page .section-card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);color:var(--ink)}
+.result-page .section-card h3,.result-page .section-card h4,.result-page .section-card h5{font-family:Manrope,sans-serif;letter-spacing:-.35px}
+.result-page .result-line{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:13px 0;border-bottom:1px solid var(--line)}
+.result-page .result-line:last-child{border-bottom:0}
+.result-page .result-line>span{color:var(--muted);font-size:13px}
+.result-page .result-line>strong{text-align:right;font-size:13px;max-width:62%;overflow-wrap:anywhere}
+.result-page .alert{border-radius:13px;line-height:1.65}
+.result-page .btn{border-radius:10px;font-weight:700}
+.result-page .border.rounded{border-color:var(--line)!important;border-radius:14px!important}
+.result-page hr{border-color:var(--line);opacity:1;margin:22px 0}
+@media(max-width:767.98px){.result-page .result-img{max-height:330px;margin-bottom:2px}.result-page .result-line{gap:10px}.result-page .result-line>strong{max-width:58%}}
