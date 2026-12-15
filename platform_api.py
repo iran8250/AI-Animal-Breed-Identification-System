@@ -1,7 +1,7 @@
 """Authenticated JSON API for the BreedWise AI livestock platform.
 
 All SQL is parameterized. Every farmer-owned record is scoped to session user_id.
-This API deliberately does not expose file upload or payment endpoints yet.
+File uploads are limited to validated platform media/documents; payment-card processing is intentionally out of scope.
 """
 from datetime import datetime, timezone
 from functools import wraps
@@ -1009,6 +1009,11 @@ def listing_messages(listing_id):
         if receiver==uid or not body or len(body)>2000: return bad("Message must contain 1–2000 characters and have another recipient.")
         if not db.execute("SELECT id FROM users WHERE id=?",(receiver,)).fetchone(): return bad("Recipient not found.",404)
         if uid!=listing["seller_id"] and receiver!=listing["seller_id"]: return bad("Messages must be sent to the listing owner.",403)
+        if uid==listing["seller_id"]:
+            participant=db.execute("""SELECT id FROM marketplace_messages WHERE listing_id=?
+              AND ((sender_id=? AND receiver_id=?) OR (sender_id=? AND receiver_id=?)) LIMIT 1""",
+              (listing_id,receiver,uid,uid,receiver)).fetchone()
+            if not participant: return bad("A seller can reply only to a buyer who has already contacted them.",403)
         cur=db.execute("INSERT INTO marketplace_messages(listing_id,sender_id,receiver_id,body,created_at) VALUES(?,?,?,?,?)",
           (listing_id,uid,receiver,body,now()))
         db.commit(); return jsonify({"success":True,"message_id":cur.lastrowid}),201
