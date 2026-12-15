@@ -63,3 +63,36 @@ Install dependencies with `pip install -r requirements.txt`. Configure these var
 The included `Procfile` starts Gunicorn. The included `runtime.txt` selects Python 3.12.8.
 
 **Important for hosting:** this repository currently uses SQLite at `animal_breed.db`. On hosts with an ephemeral filesystem, SQLite records and uploaded images can be lost when the instance is replaced or restarted. Configure a persistent disk and store the database/uploads there, or migrate to a managed PostgreSQL database before relying on this app for durable user data. Do not commit real API keys, `.env` files, user databases, uploads, or private model weights.
+
+
+## Complete livestock platform development
+
+Development is being added incrementally on the `feature/complete-livestock-platform` branch. The existing authentication, AI identification, weather, breed catalogue and history routes are retained.
+
+### Database foundation added
+- Additive SQLite migration: `migrations/001_farm_platform.sql`.
+- Role records for farmer, veterinarian and admin accounts.
+- Schema for farmer profiles, community posts/interactions/groups/discussions/reports/notifications.
+- Animal register, vaccinations, medical records, milk, feeding, breeding, calving and documents.
+- Veterinarian profiles, verification status, availability, appointments, chat messages, reports and reviews.
+- Marketplace listings, wishlists, buyer/seller messages and listing reports.
+- Dairy sales, expenses, feed purchases, employees, reminders, educational resources and community events.
+- Migration is applied from `database.init_db()` and uses idempotent table/index creation.
+
+### First usable module added
+- `/animals`: register and list animals with generated unique animal codes.
+- `/animals/<id>`: owner-scoped animal profile.
+- Add vaccination, milk (morning/evening), feeding and medical-history records.
+- New accounts receive the farmer role; existing accounts are backfilled on successful login.
+- Navigation includes **My Animals**.
+
+### Test
+Run:
+```bash
+python -m unittest discover -s tests -v
+```
+
+### Deployment and cost note
+This branch is a development milestone, not a claim that every listed module is finished. Community, veterinary, marketplace, dairy finance, reminders, resources, events, admin workflows, media uploads, QR generation and export routes still need their application/UI implementation and end-to-end testing. Free hosting quotas cannot guarantee unlimited AI inference, persistent storage or 24/7 uptime. Keep the original `main` branch unchanged until the feature branch has been tested locally and on the chosen host.
+
+The current application database layer is SQLite. A single-provider deployment can keep SQLite only when the provider supplies a persistent volume mounted to the configured database path; otherwise data can be lost on redeploy/restart. A PostgreSQL migration is a separate deployment task and must preserve existing users and identification history.
