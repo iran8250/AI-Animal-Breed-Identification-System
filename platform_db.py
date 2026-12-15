@@ -20,6 +20,9 @@ def init_platform_db():
             db.execute("ALTER TABLE users ADD COLUMN phone TEXT")
         schema = SCHEMA_PATH.read_text(encoding="utf-8")
         db.executescript(schema)
+        admin_email = __import__("os").getenv("ADMIN_EMAIL", "").strip().lower()
+        if admin_email:
+            db.execute("UPDATE users SET role='admin' WHERE LOWER(email)=?", (admin_email,))
         db.commit()
     finally:
         db.close()
