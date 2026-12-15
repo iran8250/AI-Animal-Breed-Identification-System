@@ -452,6 +452,20 @@ def uploaded_file(filename):
 
 
 
+
+@app.route("/vet/dashboard")
+@login_required
+def vet_dashboard():
+    db = get_db()
+    try:
+        vet = db.execute("SELECT verification_status FROM veterinarians WHERE user_id=?", (session["user_id"],)).fetchone()
+    finally:
+        db.close()
+    if not vet:
+        flash("Create a veterinarian profile before opening the vet dashboard.", "warning")
+        return redirect(url_for("platform_workspace"))
+    return render_template("vet_dashboard.html", verification_status=vet["verification_status"])
+
 @app.route("/admin/platform")
 @login_required
 def admin_platform():
