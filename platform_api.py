@@ -465,3 +465,332 @@ def verify_vet(vet_id):
         return jsonify({"success": True, "verification_status": "verified"})
     finally:
         db.close()
+
+
+# EXTENDED FARMER PROFILE, SOCIAL GRAPH, GROUPS AND SAVED CONTENT
+@platform_api.route("/profile", methods=["GET", "POST"])
+@api_login_required
+def farmer_profile():
+    db = get_db()
+    try:
+        uid = current_user_id()
+        if request.method == "GET":
+            row = db.execute("SELECT u.name,u.email,u.phone,p.* FROM users u LEFT JOIN farmer_profiles p ON p.user_id=u.id WHERE u.id=?", (uid,)).fetchone()
+            return jsonify({"success": True, "profile": dict(row) if row else {}})
+        data = payload()
+        db.execute("""INSERT INTO farmer_profiles(user_id,phone,village,district,state,farm_name,farm_size_acres,farm_details,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET phone=excluded.phone,village=excluded.village,
+          district=excluded.district,state=excluded.state,farm_name=excluded.farm_name,farm_size_acres=excluded.farm_size_acres,
+          farm_details=excluded.farm_details,updated_at=excluded.updated_at""",
+          (uid,data.get("phone"),data.get("village"),data.get("district"),data.get("state"),data.get("farm_name"),
+           data.get("farm_size_acres") or None,data.get("farm_details"),now(),now()))
+        if data.get("phone") is not None:
+            db.execute("UPDATE users SET phone=? WHERE id=?", (data.get("phone"),uid))
+        db.commit()
+        return jsonify({"success": True})
+    finally:
+        db.close()
+
+
+@platform_api.post("/farmers/<int:farmer_id>/follow")
+@api_login_required
+def toggle_follow(farmer_id):
+    uid=current_user_id()
+    if farmer_id == uid: return bad("You cannot follow your own profile.")
+    db=get_db()
+    try:
+        if not db.execute("SELECT id FROM users WHERE id=?", (farmer_id,)).fetchone(): return bad("Farmer not found.",404)
+        found=db.execute("SELECT 1 FROM farmer_follows WHERE follower_id=? AND followed_id=?", (uid,farmer_id)).fetchone()
+        if found:
+            db.execute("DELETE FROM farmer_follows WHERE follower_id=? AND followed_id=?", (uid,farmer_id)); following=False
+        else:
+            db.execute("INSERT INTO farmer_follows(follower_id,followed_id,created_at) VALUES(?,?,?)",(uid,farmer_id,now())); following=True
+        db.commit()
+        return jsonify({"success":True,"following":following})
+    finally: db.close()
+
+
+@platform_api.route("/groups", methods=["GET","POST"])
+@api_login_required
+def groups():
+    db=get_db()
+    try:
+        if request.method=="GET":
+            rows=db.execute("""SELECT g.*,u.name AS owner_name,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) AS member_count
+              FROM community_groups g JOIN users u ON u.id=g.owner_id ORDER BY g.id DESC""").fetchall()
+            return jsonify({"success":True,"groups":[dict(r) for r in rows]})
+        d=payload(); name=str(d.get("name","")).strip()
+        if not name: return bad("Group name is required.")
+        cur=db.execute("INSERT INTO community_groups(owner_id,name,description,district,interest_tag,created_at) VALUES(?,?,?,?,?,?)",
+          (current_user_id(),name,d.get("description"),d.get("district"),d.get("interest_tag"),now()))
+        db.execute("INSERT INTO group_members(group_id,user_id,joined_at) VALUES(?,?,?)",(cur.lastrowid,current_user_id(),now()))
+        db.commit(); return jsonify({"success":True,"group_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+@platform_api.post("/groups/<int:group_id>/join")
+@api_login_required
+def join_group(group_id):
+    db=get_db()
+    try:
+        if not db.execute("SELECT id FROM community_groups WHERE id=?",(group_id,)).fetchone(): return bad("Group not found.",404)
+        db.execute("INSERT OR IGNORE INTO group_members(group_id,user_id,joined_at) VALUES(?,?,?)",(group_id,current_user_id(),now()))
+        db.commit(); return jsonify({"success":True,"joined":True})
+    finally: db.close()
+
+
+@platform_api.route("/saved-posts", methods=["GET","POST"])
+@api_login_required
+def saved_posts():
+    db=get_db()
+    try:
+        uid=current_user_id()
+        if request.method=="GET":
+            rows=db.execute("""SELECT p.*,u.name AS author FROM saved_posts s JOIN community_posts p ON p.id=s.post_id
+              JOIN users u ON u.id=p.author_id WHERE s.user_id=? ORDER BY s.created_at DESC""",(uid,)).fetchall()
+            return jsonify({"success":True,"posts":[dict(r) for r in rows]})
+        post_id=payload().get("post_id")
+        try: post_id=int(post_id)
+        except (TypeError,ValueError): return bad("A valid post_id is required.")
+        if not db.execute("SELECT id FROM community_posts WHERE id=?",(post_id,)).fetchone(): return bad("Post not found.",404)
+        db.execute("INSERT OR IGNORE INTO saved_posts(user_id,post_id,created_at) VALUES(?,?,?)",(uid,post_id,now()))
+        db.commit(); return jsonify({"success":True})
+    finally: db.close()
+
+
+@platform_api.delete("/saved-posts/<int:post_id>")
+@api_login_required
+def unsave_post(post_id):
+    db=get_db()
+    try:
+        db.execute("DELETE FROM saved_posts WHERE user_id=? AND post_id=?",(current_user_id(),post_id))
+        db.commit(); return jsonify({"success":True})
+    finally: db.close()
+
+
+# ANIMAL HEALTH, FEEDING, BREEDING AND CALVING RECORDS
+@platform_api.post("/animals/<int:animal_id>/records/<record_type>")
+@api_login_required
+def add_animal_record(animal_id,record_type):
+    allowed={
+      "medical":("medical_records",("visit_date","veterinarian","diagnosis","treatment","follow_up_on","notes"),("visit_date",)),
+      "feeding":("feeding_records",("record_date","feed_name","quantity_kg","cost","notes"),("record_date","feed_name","quantity_kg")),
+      "breeding":("breeding_records",("event_type","event_date","sire_or_bull","insemination_type","pregnancy_check_date","result","expected_calving_date","notes"),("event_type","event_date")),
+      "calving":("calving_records",("calving_date","calf_code","calf_gender","complications","notes"),("calving_date",))
+    }
+    if record_type not in allowed: return bad("Unsupported animal record type.")
+    table,fields,required=allowed[record_type]; d=payload()
+    if any(not str(d.get(k,"")).strip() for k in required): return bad("Complete all required record fields.")
+    db=get_db()
+    try:
+        if not db.execute("SELECT id FROM animals WHERE id=? AND owner_id=?",(animal_id,current_user_id())).fetchone(): return bad("Animal not found.",404)
+        cols=("animal_id","owner_id")+fields+("created_at",)
+        vals=(animal_id,current_user_id())+tuple(d.get(k) or None for k in fields)+(now(),)
+        marks=",".join("?" for _ in cols)
+        cur=db.execute("INSERT INTO "+table+"("+",".join(cols)+") VALUES("+marks+")",vals)
+        db.commit(); return jsonify({"success":True,"record_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+# MARKETPLACE WISHLIST AND REPORTING
+@platform_api.post("/marketplace/listings/<int:listing_id>/wishlist")
+@api_login_required
+def toggle_wishlist(listing_id):
+    db=get_db()
+    try:
+        if not db.execute("SELECT id FROM marketplace_listings WHERE id=? AND status='active'",(listing_id,)).fetchone(): return bad("Listing not found.",404)
+        uid=current_user_id()
+        exists=db.execute("SELECT 1 FROM listing_wishlist WHERE user_id=? AND listing_id=?",(uid,listing_id)).fetchone()
+        if exists:
+            db.execute("DELETE FROM listing_wishlist WHERE user_id=? AND listing_id=?",(uid,listing_id)); saved=False
+        else:
+            db.execute("INSERT INTO listing_wishlist(user_id,listing_id,created_at) VALUES(?,?,?)",(uid,listing_id,now())); saved=True
+        db.commit(); return jsonify({"success":True,"saved":saved})
+    finally: db.close()
+
+
+@platform_api.post("/reports")
+@api_login_required
+def report_content():
+    d=payload(); target=str(d.get("target_type","")).strip(); reason=str(d.get("reason","")).strip()
+    if target not in {"post","listing","user","comment"} or not reason: return bad("Choose a valid report type and provide a reason.")
+    try: target_id=int(d.get("target_id"))
+    except (TypeError,ValueError): return bad("A valid target_id is required.")
+    db=get_db()
+    try:
+        cur=db.execute("INSERT INTO content_reports(reporter_id,target_type,target_id,reason,details,created_at) VALUES(?,?,?,?,?,?)",
+          (current_user_id(),target,target_id,reason,d.get("details"),now()))
+        db.commit(); return jsonify({"success":True,"report_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+# VETERINARY APPOINTMENT LIFECYCLE
+@platform_api.get("/appointments")
+@api_login_required
+def list_appointments():
+    db=get_db()
+    try:
+        rows=db.execute("""SELECT a.*,v.user_id AS veterinarian_user_id,u.name AS veterinarian_name
+          FROM vet_appointments a JOIN veterinarians v ON v.id=a.vet_id JOIN users u ON u.id=v.user_id
+          WHERE a.farmer_id=? ORDER BY a.appointment_at DESC""",(current_user_id(),)).fetchall()
+        return jsonify({"success":True,"appointments":[dict(r) for r in rows]})
+    finally: db.close()
+
+
+@platform_api.post("/appointments/<int:appointment_id>/cancel")
+@api_login_required
+def cancel_appointment(appointment_id):
+    db=get_db()
+    try:
+        cur=db.execute("UPDATE vet_appointments SET status='cancelled',updated_at=? WHERE id=? AND farmer_id=? AND status IN ('pending','accepted')",
+          (now(),appointment_id,current_user_id()))
+        db.commit()
+        if not cur.rowcount: return bad("Appointment cannot be cancelled or was not found.",404)
+        return jsonify({"success":True,"status":"cancelled"})
+    finally: db.close()
+
+
+@platform_api.post("/appointments/<int:appointment_id>/status")
+@admin_required
+def update_appointment_status(appointment_id):
+    status=str(payload().get("status","")).strip()
+    if status not in {"accepted","rejected","rescheduled","completed"}: return bad("Invalid appointment status.")
+    db=get_db()
+    try:
+        cur=db.execute("UPDATE vet_appointments SET status=?,updated_at=? WHERE id=?",(status,now(),appointment_id))
+        db.commit()
+        if not cur.rowcount: return bad("Appointment not found.",404)
+        return jsonify({"success":True,"status":status})
+    finally: db.close()
+
+
+# DAIRY BUSINESS RECORDS
+@platform_api.post("/dairy/sales")
+@api_login_required
+def add_dairy_sale():
+    d=payload()
+    try: qty=float(d.get("quantity_litres")); rate=float(d.get("rate_per_litre"))
+    except (TypeError,ValueError): return bad("Enter valid milk quantity and rate.")
+    if qty<0 or rate<0 or not d.get("sale_date"): return bad("Enter a valid sale date and non-negative quantity/rate.")
+    db=get_db()
+    try:
+        cur=db.execute("""INSERT INTO dairy_sales(owner_id,sale_date,quantity_litres,rate_per_litre,buyer_name,payment_status,notes,created_at)
+          VALUES(?,?,?,?,?,?,?,?)""",(current_user_id(),d["sale_date"],qty,rate,d.get("buyer_name"),d.get("payment_status") or "pending",d.get("notes"),now()))
+        db.commit(); return jsonify({"success":True,"sale_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+@platform_api.post("/dairy/expenses")
+@api_login_required
+def add_farm_expense():
+    d=payload()
+    try: amount=float(d.get("amount"))
+    except (TypeError,ValueError): return bad("Enter a valid expense amount.")
+    if amount<0 or not d.get("expense_date") or not str(d.get("category","")).strip(): return bad("Date, category and non-negative amount are required.")
+    db=get_db()
+    try:
+        cur=db.execute("INSERT INTO farm_expenses(owner_id,expense_date,category,description,amount,created_at) VALUES(?,?,?,?,?,?)",
+          (current_user_id(),d["expense_date"],d["category"],d.get("description"),amount,now()))
+        db.commit(); return jsonify({"success":True,"expense_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+@platform_api.post("/dairy/feed-purchases")
+@api_login_required
+def add_feed_purchase():
+    d=payload()
+    try: qty=float(d.get("quantity_kg")); cost=float(d.get("total_cost"))
+    except (TypeError,ValueError): return bad("Enter valid feed quantity and total cost.")
+    if qty<0 or cost<0 or not d.get("purchase_date") or not str(d.get("feed_name","")).strip(): return bad("Date, feed name, quantity and cost are required.")
+    db=get_db()
+    try:
+        cur=db.execute("INSERT INTO feed_purchases(owner_id,purchase_date,feed_name,quantity_kg,total_cost,supplier,created_at) VALUES(?,?,?,?,?,?,?)",
+          (current_user_id(),d["purchase_date"],d["feed_name"],qty,cost,d.get("supplier"),now()))
+        db.commit(); return jsonify({"success":True,"purchase_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+@platform_api.route("/dairy/employees",methods=["GET","POST"])
+@api_login_required
+def dairy_employees():
+    db=get_db()
+    try:
+        uid=current_user_id()
+        if request.method=="GET":
+            rows=db.execute("SELECT * FROM farm_employees WHERE owner_id=? AND active=1 ORDER BY name",(uid,)).fetchall()
+            return jsonify({"success":True,"employees":[dict(r) for r in rows]})
+        d=payload(); name=str(d.get("name","")).strip()
+        if not name: return bad("Employee name is required.")
+        try: salary=float(d.get("salary") or 0)
+        except (TypeError,ValueError): return bad("Enter a valid salary.")
+        if salary<0: return bad("Salary cannot be negative.")
+        cur=db.execute("INSERT INTO farm_employees(owner_id,name,role,phone,salary,joined_on) VALUES(?,?,?,?,?,?)",
+          (uid,name,d.get("role"),d.get("phone"),salary,d.get("joined_on")))
+        db.commit(); return jsonify({"success":True,"employee_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+@platform_api.get("/dairy/report")
+@api_login_required
+def dairy_report():
+    month=str(request.args.get("month","")).strip()
+    if len(month)!=7 or month[4]!="-": return bad("Provide month as YYYY-MM.")
+    db=get_db()
+    try:
+        uid=current_user_id()
+        milk=db.execute("SELECT COALESCE(SUM(quantity_litres),0) FROM milk_records WHERE owner_id=? AND record_date LIKE ?",(uid,month+"-%")).fetchone()[0]
+        sales=db.execute("SELECT COALESCE(SUM(quantity_litres*rate_per_litre),0) FROM dairy_sales WHERE owner_id=? AND sale_date LIKE ?",(uid,month+"-%")).fetchone()[0]
+        expenses=db.execute("SELECT COALESCE(SUM(amount),0) FROM farm_expenses WHERE owner_id=? AND expense_date LIKE ?",(uid,month+"-%")).fetchone()[0]
+        feed=db.execute("SELECT COALESCE(SUM(total_cost),0) FROM feed_purchases WHERE owner_id=? AND purchase_date LIKE ?",(uid,month+"-%")).fetchone()[0]
+        return jsonify({"success":True,"month":month,"milk_litres":milk,"sales":sales,"expenses":expenses,"feed_cost":feed,"net":round(sales-expenses-feed,2)})
+    finally: db.close()
+
+
+# ADMIN PUBLISHING AND MODERATION
+@platform_api.post("/admin/resources")
+@admin_required
+def admin_create_resource():
+    d=payload(); title=str(d.get("title","")).strip(); kind=str(d.get("resource_type","")).strip()
+    if not title or not kind: return bad("Resource title and type are required.")
+    db=get_db()
+    try:
+        cur=db.execute("""INSERT INTO government_resources(author_id,resource_type,title,summary,eligibility,application_process,official_url,published,verified_on,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?)""",(current_user_id(),kind,title,d.get("summary"),d.get("eligibility"),d.get("application_process"),d.get("official_url"),1 if d.get("published") else 0,d.get("verified_on"),now(),now()))
+        db.commit(); return jsonify({"success":True,"resource_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+@platform_api.post("/admin/events")
+@admin_required
+def admin_create_event():
+    d=payload(); title=str(d.get("title","")).strip(); starts=str(d.get("starts_at","")).strip()
+    if not title or not starts: return bad("Event title and start date/time are required.")
+    db=get_db()
+    try:
+        cur=db.execute("INSERT INTO community_events(author_id,title,description,venue,district,starts_at,ends_at,contact_info,published,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+          (current_user_id(),title,d.get("description"),d.get("venue"),d.get("district"),starts,d.get("ends_at"),d.get("contact_info"),1 if d.get("published") else 0,now()))
+        db.commit(); return jsonify({"success":True,"event_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+@platform_api.get("/admin/reports")
+@admin_required
+def admin_reports():
+    db=get_db()
+    try:
+        rows=db.execute("SELECT * FROM content_reports WHERE status='open' ORDER BY created_at").fetchall()
+        return jsonify({"success":True,"reports":[dict(r) for r in rows]})
+    finally: db.close()
+
+
+@platform_api.post("/admin/reports/<int:report_id>/resolve")
+@admin_required
+def resolve_report(report_id):
+    db=get_db()
+    try:
+        cur=db.execute("UPDATE content_reports SET status='resolved',reviewed_by=?,reviewed_at=? WHERE id=? AND status='open'",
+          (current_user_id(),now(),report_id))
+        db.commit()
+        if not cur.rowcount: return bad("Open report not found.",404)
+        return jsonify({"success":True,"status":"resolved"})
+    finally: db.close()
