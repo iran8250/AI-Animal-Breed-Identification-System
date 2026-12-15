@@ -13,6 +13,7 @@ import requests
 from math import radians, sin, cos, sqrt, atan2
 from weather_service import get_weather, get_weather_for_native_region
 from farm_routes import farm_bp
+from community_routes import community_bp
 import sqlite3
 
 app = Flask(__name__)
@@ -21,6 +22,7 @@ csrf = CSRFProtect(app)
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 init_db()
 app.register_blueprint(farm_bp)
+app.register_blueprint(community_bp)
 
 ALLOWED = {"jpg", "jpeg", "png", "webp"}
 
