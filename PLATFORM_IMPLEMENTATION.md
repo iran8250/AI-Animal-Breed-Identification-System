@@ -1,6 +1,6 @@
 # BreedWise AI platform expansion
 
-This branch adds the first backend foundation for the livestock-management platform while preserving the existing Flask login, identification, history, breed catalogue, weather and nearby-record pages.
+This branch extends the existing Flask application with a first integrated livestock-platform implementation while preserving the existing login, AI identification, history, breed catalogue, weather and nearby-record pages. The feature branch is still under development and has not been merged or deployed.
 
 ## Architecture in this branch
 
@@ -24,21 +24,51 @@ All endpoints below are under `/api/platform`.
 | `/animals/<id>` | GET | Animal profile and health/production records |
 | `/animals/<id>/vaccinations` | POST | Add vaccination |
 | `/animals/<id>/milk` | POST | Add morning/evening milk record |
+| `/animals/<id>/documents` | POST | Upload an owner-only animal document (PDF/image) |
+| `/animals/<id>/qr` | GET | Generate an animal QR code PNG |
+| `/animals/<id>/records/<type>` | POST | Add medical, feeding, breeding or calving records |
 | `/community/posts` | GET, POST | Read/create community posts |
 | `/community/posts/<id>/like` | POST | Toggle like |
 | `/community/posts/<id>/comments` | POST | Add comment |
+| `/community/posts/<id>/media` | POST | Upload post image/video (post owner only) |
+| `/profile` | GET, POST | Read/update farmer profile |
+| `/farmers/<id>/follow` | POST | Toggle farmer follow |
+| `/groups` | GET, POST | Browse/create farmer groups |
+| `/groups/<id>/join` | POST | Join a farmer group |
+| `/saved-posts` | GET, POST | List/save posts |
+| `/saved-posts/<id>` | DELETE | Unsave a post |
 | `/marketplace/listings` | GET, POST | Browse/create listings |
+| `/marketplace/listings/<id>/wishlist` | POST | Toggle listing wishlist |
+| `/marketplace/listings/<id>/messages` | GET, POST | Buyer/seller messages |
 | `/vets` | GET | Find verified veterinarians |
 | `/vets/profile` | POST | Create/update vet profile (pending verification) |
-| `/appointments` | POST | Book appointment with verified vet |
+| `/appointments` | GET, POST | List/book appointments |
+| `/appointments/<id>/cancel` | POST | Cancel own appointment |
+| `/appointments/<id>/reviews` | POST | Review a completed appointment |
+| `/vet/appointments` | GET | Veterinarian appointment dashboard |
+| `/vet/appointments/<id>/status` | POST | Vet accepts/rejects/reschedules/completes appointment |
+| `/vet/appointments/<id>/reports` | POST | Upload a PDF vet report |
 | `/dairy/summary` | GET | Milk, sales and expense totals |
+| `/dairy/sales` | POST | Record milk sales |
+| `/dairy/expenses` | POST | Record farm expenses |
+| `/dairy/feed-purchases` | POST | Record feed purchases |
+| `/dairy/employees` | GET, POST | Manage farm employees |
+| `/dairy/report?month=YYYY-MM` | GET | Monthly income/expense summary |
+| `/exports/animals.xlsx` | GET | Download animal register as Excel |
+| `/exports/dairy.pdf` | GET | Download dairy report as PDF |
 | `/reminders` | GET, POST | List/create reminders |
+| `/reminders/process-due` | POST | Create in-app notifications for due reminders when workspace is opened |
 | `/notifications` | GET | List in-app notifications |
 | `/notifications/<id>/read` | POST | Mark notification read |
 | `/resources` | GET | Published government resources |
 | `/events` | GET | Published community events |
 | `/admin/overview` | GET | Admin record counts |
 | `/admin/vets/<id>/verify` | POST | Verify veterinarian |
+| `/admin/vets/pending` | GET | List pending vet applications |
+| `/admin/resources` | POST | Publish/update government resource records |
+| `/admin/events` | POST | Publish farmer events |
+| `/admin/reports` | GET | List open moderation reports |
+| `/admin/reports/<id>/resolve` | POST | Resolve a moderation report |
 
 ## API security
 
@@ -61,6 +91,16 @@ The existing code defaults to local project paths when these variables are not s
 ## Free-tier deployment reality
 
 This branch is designed to keep the existing app as one Flask deployment and to avoid requiring separate paid microservices. It does not make hosting, persistent storage, AI inference, SMS, video calls or unlimited media free. Verify the provider's current plan and resource quotas before deploying. The included YOLO/PyTorch model can exceed a small free instance's memory; test inference on the target host before enabling it for public use.
+
+## Current limitations and remaining production work
+
+- Animal document and community media uploads validate extensions and basic file signatures, use random filenames and store within the configured upload directory. The current application request limit is 8 MB; video upload is therefore limited and not suitable for large clips. Persistent storage depends on the host.
+- QR codes are generated on demand. They contain a readable animal ID and summary; they are not a public URL or a substitute for login-protected records.
+- Vet workflow includes profile verification, appointments, status changes, PDF reports and reviews. Live video calling is not included; it needs a separately selected provider and should not be advertised as available yet.
+- Marketplace messaging is text-based only; no real-time chat/push delivery is included.
+- Due reminders are converted into in-app notifications when a signed-in farmer opens the workspace and the processor runs. There is no always-running scheduler or SMS/email delivery configured.
+- PDF export currently covers dairy records and Excel export covers animal registers. Additional export templates are still needed.
+- The admin centre currently supports pending-vet review, report resolution, and publishing resources/events. Broader account/listing/post moderation and audit logs remain to be built.
 
 ## Not yet complete in this branch
 
