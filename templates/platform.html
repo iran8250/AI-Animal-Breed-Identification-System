@@ -71,6 +71,14 @@
   <div class="col-xl-6"><section class="section-card h-100">
     <div><span class="eyebrow">VETERINARY DIRECTORY</span><h5 class="mt-1">Verified veterinarians</h5></div>
     <div id="vetList" class="small text-secondary">Loading verified veterinarians…</div>
+<form id="appointmentForm" class="row g-2 mt-3">
+<div class="col-md-6"><select class="form-select" name="vet_id" id="appointmentVet" required><option value="">Choose veterinarian</option></select></div>
+<div class="col-md-6"><select class="form-select" name="animal_id" id="appointmentAnimal"><option value="">Animal (optional)</option></select></div>
+<div class="col-md-6"><input class="form-control" type="datetime-local" name="appointment_at" required></div>
+<div class="col-md-6"><select class="form-select" name="mode"><option value="in_person">In person</option><option value="chat">Chat consultation</option><option value="video">Video requested</option></select></div>
+<div class="col-12"><input class="form-control" name="reason" placeholder="Reason for visit" required></div>
+<div class="col-12"><button class="btn btn-primary btn-sm">Book appointment</button> <a href="/vet/dashboard">Veterinarian dashboard</a></div>
+</form><div id="appointmentList" class="small text-secondary mt-3"></div>
     <p class="small text-secondary mt-3 mb-0">Veterinarian profiles require admin verification before appearing in this directory.</p>
   </section></div>
   <div class="col-xl-6"><section class="section-card h-100">
@@ -127,9 +135,9 @@
       const token = await api('/csrf');
       csrfToken = token.csrf_token;
       await api('/reminders/process-due',{method:'POST',body:'{}'});
-      const [animals, posts, listings, reminders, dairy, vets, resources, events, profile, groups, notifications] = await Promise.all([
+      const [animals, posts, listings, reminders, dairy, vets, resources, events, profile, groups, notifications, appointments] = await Promise.all([
         api('/animals'), api('/community/posts'), api('/marketplace/listings'),
-        api('/reminders'), api('/dairy/summary'), api('/vets'), api('/resources'), api('/events'), api('/profile'), api('/groups'), api('/notifications')
+        api('/reminders'), api('/dairy/summary'), api('/vets'), api('/resources'), api('/events'), api('/profile'), api('/groups'), api('/notifications'), api('/appointments')
       ]);
       document.getElementById('animalCount').textContent = animals.animals.length;
       const pf=document.getElementById('profileForm'); Object.keys(formData(pf)).forEach(k=>{if(profile.profile[k]!==null && profile.profile[k]!==undefined) pf.elements[k].value=profile.profile[k];});
@@ -148,6 +156,9 @@
       document.getElementById('reminderList').innerHTML = reminders.reminders.length ? reminders.reminders.map(r => '<div class="border rounded p-2 mb-2"><strong>'+safe(r.title)+'</strong><div class="text-secondary">'+safe(r.due_at)+' · '+safe(r.status)+'</div></div>').join('') : 'No reminders created yet.';
       document.getElementById('notificationList').innerHTML = notifications.notifications.length ? notifications.notifications.map(n => '<div class="border rounded p-2 mb-2">'+safe(n.message)+(n.read_at?'':' <button class="btn btn-sm btn-link" data-read-notification="'+n.id+'">Mark read</button>')+'</div>').join('') : 'No notifications.';
       document.getElementById('vetList').innerHTML = vets.veterinarians.length ? vets.veterinarians.map(v => '<div class="border rounded p-2 mb-2"><strong>'+safe(v.name)+'</strong><div>'+safe(v.qualification)+' · '+safe(v.specialization||'General')+'</div><small class="text-secondary">'+safe(v.village||'')+' '+safe(v.district||'')+'</small></div>').join('') : 'No verified veterinarians listed in your selected area yet.';
+      document.getElementById('appointmentVet').innerHTML='<option value="">Choose veterinarian</option>'+vets.veterinarians.map(v=>'<option value="'+v.id+'">'+safe(v.name)+' · '+safe(v.district||'')+'</option>').join('');
+      document.getElementById('appointmentAnimal').innerHTML='<option value="">Animal (optional)</option>'+animals.animals.map(a=>'<option value="'+a.id+'">'+safe(a.name)+'</option>').join('');
+      document.getElementById('appointmentList').innerHTML=appointments.appointments.length?appointments.appointments.map(a=>'<div class="border rounded p-2 mt-2"><strong>'+safe(a.veterinarian_name)+'</strong> · '+safe(a.status)+'<div>'+safe(a.appointment_at)+' · '+safe(a.reason)+'</div>'+(a.status==='pending'||a.status==='accepted'?'<button class="btn btn-sm btn-outline-danger mt-1" data-cancel-appointment="'+a.id+'">Cancel</button>':'')+'</div>').join(''):'No appointments booked.';
       document.getElementById('resourceList').innerHTML = resources.resources.length ? resources.resources.map(r => '<div class="mb-2"><strong>'+safe(r.title)+'</strong><div>'+safe(r.summary||'')+'</div></div>').join('') : 'No resources published yet.';
       document.getElementById('eventList').innerHTML = events.events.length ? events.events.map(e => '<div class="mb-2"><strong>'+safe(e.title)+'</strong><div>'+safe(e.starts_at)+' · '+safe(e.venue||'Venue to be announced')+'</div></div>').join('') : 'No upcoming events published yet.';
     } catch (error) { showError(error.message); }
@@ -179,13 +190,15 @@ document.getElementById('animalDocumentForm').addEventListener('submit',async e=
   bind('listingForm','/marketplace/listings');
   bind('reminderForm','/reminders');
   bind('profileForm','/profile'); bind('groupForm','/groups'); bind('saleForm','/dairy/sales'); bind('expenseForm','/dairy/expenses');
+  bind('appointmentForm','/appointments');
   document.addEventListener('click', async e => {
-    const button=e.target.closest('[data-like],[data-join-group],[data-read-notification]');
+    const button=e.target.closest('[data-like],[data-join-group],[data-read-notification],[data-cancel-appointment]');
     if (!button) return;
     try {
       if(button.dataset.like) await api('/community/posts/'+button.dataset.like+'/like',{method:'POST',body:'{}'});
       if(button.dataset.joinGroup) await api('/groups/'+button.dataset.joinGroup+'/join',{method:'POST',body:'{}'});
       if(button.dataset.readNotification) await api('/notifications/'+button.dataset.readNotification+'/read',{method:'POST',body:'{}'});
+      if(button.dataset.cancelAppointment) await api('/appointments/'+button.dataset.cancelAppointment+'/cancel',{method:'POST',body:'{}'});
       await load();
     } catch(error) { showError(error.message); }
   });
