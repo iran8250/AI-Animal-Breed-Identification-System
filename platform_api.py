@@ -794,3 +794,289 @@ def resolve_report(report_id):
         if not cur.rowcount: return bad("Open report not found.",404)
         return jsonify({"success":True,"status":"resolved"})
     finally: db.close()
+
+
+# SECURE UPLOADS, QR CODES, DOCUMENT ACCESS AND MEDIA
+import os
+import uuid
+from pathlib import Path
+from flask import current_app, send_file
+from werkzeug.utils import secure_filename
+from PIL import Image
+from io import BytesIO
+
+IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
+DOCUMENT_EXTENSIONS = {"pdf", "jpg", "jpeg", "png", "webp"}
+MEDIA_EXTENSIONS = IMAGE_EXTENSIONS | {"mp4", "webm", "mov"}
+
+
+def store_upload(file_storage, folder, allowed):
+    if not file_storage or not file_storage.filename:
+        return None, "Choose a file."
+    original = secure_filename(file_storage.filename)
+    if "." not in original:
+        return None, "File extension is required."
+    ext = original.rsplit(".", 1)[1].lower()
+    if ext not in allowed:
+        return None, "This file type is not allowed."
+    root = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    target_dir = (root / "platform" / folder).resolve()
+    if root not in target_dir.parents:
+        return None, "Invalid upload location."
+    target_dir.mkdir(parents=True, exist_ok=True)
+    name = uuid.uuid4().hex + "." + ext
+    target = target_dir / name
+    try:
+        if ext in IMAGE_EXTENSIONS:
+            image = Image.open(file_storage.stream)
+            image.verify()
+            file_storage.stream.seek(0)
+        elif ext == "pdf":
+            head = file_storage.stream.read(5)
+            file_storage.stream.seek(0)
+            if head != b"%PDF-":
+                return None, "The uploaded PDF file is invalid."
+        elif ext in {"mp4", "mov"}:
+            head = file_storage.stream.read(16)
+            file_storage.stream.seek(0)
+            if b"ftyp" not in head:
+                return None, "The uploaded video file is invalid."
+        file_storage.save(str(target))
+        return str(target.relative_to(root)), None
+    except Exception:
+        try:
+            target.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return None, "The uploaded file could not be validated."
+
+
+@platform_api.post("/animals/<int:animal_id>/documents")
+@api_login_required
+def upload_animal_document(animal_id):
+    title = str(request.form.get("title", "")).strip()
+    if not title or len(title) > 120:
+        return bad("Document title is required (maximum 120 characters).")
+    db = get_db()
+    try:
+        if not db.execute("SELECT id FROM animals WHERE id=? AND owner_id=?", (animal_id,current_user_id())).fetchone():
+            return bad("Animal not found.",404)
+        relative, error = store_upload(request.files.get("file"), "animal-documents", DOCUMENT_EXTENSIONS)
+        if error: return bad(error)
+        cur = db.execute("INSERT INTO animal_documents(animal_id,owner_id,title,document_type,file_path,created_at) VALUES(?,?,?,?,?,?)",
+                         (animal_id,current_user_id(),title,request.form.get("document_type"),relative,now()))
+        db.commit()
+        return jsonify({"success":True,"document_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+@platform_api.get("/animals/<int:animal_id>/qr")
+@api_login_required
+def animal_qr_code(animal_id):
+    db=get_db()
+    try:
+        animal=db.execute("SELECT animal_code,name,category,breed FROM animals WHERE id=? AND owner_id=?",(animal_id,current_user_id())).fetchone()
+        if not animal: return bad("Animal not found.",404)
+        import qrcode
+        qr=qrcode.make("BreedWise AI Animal Record\nID: "+animal["animal_code"]+"\nName: "+animal["name"]+"\nCategory: "+animal["category"]+"\nBreed: "+str(animal["breed"] or "Not recorded"))
+        output=BytesIO(); qr.save(output,format="PNG"); output.seek(0)
+        return send_file(output,mimetype="image/png",download_name=animal["animal_code"]+"-QR.png")
+    finally: db.close()
+
+
+@platform_api.post("/community/posts/<int:post_id>/media")
+@api_login_required
+def upload_post_media(post_id):
+    db=get_db()
+    try:
+        if not db.execute("SELECT id FROM community_posts WHERE id=? AND author_id=?",(post_id,current_user_id())).fetchone():
+            return bad("Post not found or you cannot edit it.",404)
+        relative,error=store_upload(request.files.get("file"),"community-media",MEDIA_EXTENSIONS)
+        if error: return bad(error)
+        ext=relative.rsplit(".",1)[-1]
+        media_type="image" if ext in IMAGE_EXTENSIONS else "video"
+        db.execute("INSERT INTO post_media(post_id,media_path,media_type) VALUES(?,?,?)",(post_id,relative,media_type))
+        db.commit()
+        return jsonify({"success":True,"media_type":media_type}),201
+    finally: db.close()
+
+
+@platform_api.get("/files/<int:file_id>")
+@api_login_required
+def get_owned_file(file_id):
+    db=get_db()
+    try:
+        uid=current_user_id()
+        row=db.execute("""SELECT file_path AS path,'document' AS kind FROM animal_documents WHERE id=? AND owner_id=?
+          UNION ALL SELECT report_path AS path,'vet-report' AS kind FROM vet_reports WHERE id=? AND uploaded_by=?
+          UNION ALL SELECT m.media_path AS path,'media' AS kind FROM post_media m JOIN community_posts p ON p.id=m.post_id
+          WHERE m.rowid=? AND (p.author_id=? OR p.visibility='public') LIMIT 1""",
+          (file_id,uid,file_id,uid,file_id,uid)).fetchone()
+        if not row: return bad("File not found or access denied.",404)
+        root=Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+        target=(root/row["path"]).resolve()
+        if root not in target.parents or not target.is_file(): return bad("File not available.",404)
+        return send_file(str(target),as_attachment=True,download_name=target.name)
+    finally: db.close()
+
+
+# VETERINARIAN DASHBOARD, APPOINTMENT RESPONSE, REPORTS AND REVIEWS
+@platform_api.get("/vet/appointments")
+@api_login_required
+def vet_appointments():
+    db=get_db()
+    try:
+        vet=db.execute("SELECT id FROM veterinarians WHERE user_id=?",(current_user_id(),)).fetchone()
+        if not vet: return bad("Veterinarian profile not found.",404)
+        rows=db.execute("""SELECT a.*,u.name AS farmer_name,an.name AS animal_name FROM vet_appointments a
+          JOIN users u ON u.id=a.farmer_id LEFT JOIN animals an ON an.id=a.animal_id
+          WHERE a.vet_id=? ORDER BY a.appointment_at DESC""",(vet["id"],)).fetchall()
+        return jsonify({"success":True,"appointments":[dict(r) for r in rows]})
+    finally: db.close()
+
+
+@platform_api.post("/vet/appointments/<int:appointment_id>/status")
+@api_login_required
+def vet_update_appointment(appointment_id):
+    status=str(payload().get("status","")).strip()
+    if status not in {"accepted","rejected","rescheduled","completed"}: return bad("Invalid appointment status.")
+    db=get_db()
+    try:
+        vet=db.execute("SELECT id FROM veterinarians WHERE user_id=? AND verification_status='verified'",(current_user_id(),)).fetchone()
+        if not vet: return bad("A verified veterinarian profile is required.",403)
+        cur=db.execute("UPDATE vet_appointments SET status=?,vet_note=?,updated_at=? WHERE id=? AND vet_id=?",
+          (status,payload().get("vet_note"),now(),appointment_id,vet["id"]))
+        db.commit()
+        if not cur.rowcount: return bad("Appointment not found.",404)
+        return jsonify({"success":True,"status":status})
+    finally: db.close()
+
+
+@platform_api.post("/vet/appointments/<int:appointment_id>/reports")
+@api_login_required
+def upload_vet_report(appointment_id):
+    db=get_db()
+    try:
+        vet=db.execute("SELECT id FROM veterinarians WHERE user_id=? AND verification_status='verified'",(current_user_id(),)).fetchone()
+        appt=db.execute("SELECT id FROM vet_appointments WHERE id=? AND vet_id=?",(appointment_id,vet["id"] if vet else -1)).fetchone()
+        if not appt: return bad("Verified veterinarian appointment not found.",404)
+        relative,error=store_upload(request.files.get("file"),"vet-reports",{"pdf"})
+        if error: return bad(error)
+        cur=db.execute("INSERT INTO vet_reports(appointment_id,uploaded_by,report_path,description,created_at) VALUES(?,?,?,?,?)",
+          (appointment_id,current_user_id(),relative,request.form.get("description"),now()))
+        db.commit(); return jsonify({"success":True,"report_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+@platform_api.post("/appointments/<int:appointment_id>/reviews")
+@api_login_required
+def review_vet(appointment_id):
+    d=payload()
+    try: rating=int(d.get("rating"))
+    except (TypeError,ValueError): return bad("Rating must be between 1 and 5.")
+    if rating not in range(1,6): return bad("Rating must be between 1 and 5.")
+    db=get_db()
+    try:
+        appt=db.execute("SELECT vet_id,status FROM vet_appointments WHERE id=? AND farmer_id=?",(appointment_id,current_user_id())).fetchone()
+        if not appt or appt["status"]!="completed": return bad("Only completed appointments can be reviewed.",400)
+        db.execute("INSERT INTO vet_reviews(appointment_id,farmer_id,vet_id,rating,review,created_at) VALUES(?,?,?,?,?,?)",
+          (appointment_id,current_user_id(),appt["vet_id"],rating,str(d.get("review",""))[:1500],now()))
+        db.commit(); return jsonify({"success":True}),201
+    except sqlite3.IntegrityError: return bad("You have already reviewed this appointment.")
+    finally: db.close()
+
+
+# MARKETPLACE PRIVATE MESSAGING
+@platform_api.route("/marketplace/listings/<int:listing_id>/messages",methods=["GET","POST"])
+@api_login_required
+def listing_messages(listing_id):
+    db=get_db()
+    try:
+        listing=db.execute("SELECT seller_id,status FROM marketplace_listings WHERE id=?",(listing_id,)).fetchone()
+        if not listing: return bad("Listing not found.",404)
+        uid=current_user_id()
+        if uid==listing["seller_id"]: partner=request.args.get("user_id",type=int) if request.method=="GET" else payload().get("receiver_id")
+        else: partner=listing["seller_id"]
+        if request.method=="GET":
+            if not partner: return bad("Select a conversation participant.")
+            rows=db.execute("""SELECT m.*,u.name AS sender_name FROM marketplace_messages m JOIN users u ON u.id=m.sender_id
+              WHERE m.listing_id=? AND ((m.sender_id=? AND m.receiver_id=?) OR (m.sender_id=? AND m.receiver_id=?))
+              ORDER BY m.id ASC LIMIT 200""",(listing_id,uid,partner,partner,uid)).fetchall()
+            return jsonify({"success":True,"messages":[dict(r) for r in rows]})
+        body=str(payload().get("body","")).strip()
+        try: receiver=int(partner)
+        except (TypeError,ValueError): return bad("A valid recipient is required.")
+        if receiver==uid or not body or len(body)>2000: return bad("Message must contain 1–2000 characters and have another recipient.")
+        if not db.execute("SELECT id FROM users WHERE id=?",(receiver,)).fetchone(): return bad("Recipient not found.",404)
+        if uid!=listing["seller_id"] and receiver!=listing["seller_id"]: return bad("Messages must be sent to the listing owner.",403)
+        cur=db.execute("INSERT INTO marketplace_messages(listing_id,sender_id,receiver_id,body,created_at) VALUES(?,?,?,?,?)",
+          (listing_id,uid,receiver,body,now()))
+        db.commit(); return jsonify({"success":True,"message_id":cur.lastrowid}),201
+    finally: db.close()
+
+
+# DATA EXPORTS: CSV is not required; provide PDF and XLSX for the signed-in farmer.
+@platform_api.get("/exports/animals.xlsx")
+@api_login_required
+def export_animals_xlsx():
+    from openpyxl import Workbook
+    db=get_db()
+    try:
+        rows=db.execute("SELECT animal_code,name,category,breed,birth_date,age_months,gender,status FROM animals WHERE owner_id=? ORDER BY id",(current_user_id(),)).fetchall()
+    finally: db.close()
+    wb=Workbook(); ws=wb.active; ws.title="Animals"
+    ws.append(["Animal ID","Name","Category","Breed","Birth date","Age months","Gender","Status"])
+    for row in rows: ws.append(list(row))
+    output=BytesIO(); wb.save(output); output.seek(0)
+    return send_file(output,mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",as_attachment=True,download_name="breedwise-animals.xlsx")
+
+
+@platform_api.get("/exports/dairy.pdf")
+@api_login_required
+def export_dairy_pdf():
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    db=get_db()
+    try:
+        uid=current_user_id()
+        milk=db.execute("SELECT record_date,session,quantity_litres,fat_percent,snf_percent FROM milk_records WHERE owner_id=? ORDER BY record_date DESC LIMIT 500",(uid,)).fetchall()
+        sales=db.execute("SELECT sale_date,quantity_litres,rate_per_litre,buyer_name FROM dairy_sales WHERE owner_id=? ORDER BY sale_date DESC LIMIT 300",(uid,)).fetchall()
+        expenses=db.execute("SELECT expense_date,category,amount FROM farm_expenses WHERE owner_id=? ORDER BY expense_date DESC LIMIT 300",(uid,)).fetchall()
+    finally: db.close()
+    output=BytesIO(); pdf=canvas.Canvas(output,pagesize=A4); width,height=A4; y=height-48
+    pdf.setTitle("BreedWise Dairy Report")
+    pdf.setFont("Helvetica-Bold",16); pdf.drawString(42,y,"BreedWise AI - Dairy Farm Report"); y-=28
+    pdf.setFont("Helvetica",9); pdf.drawString(42,y,"Generated: "+now()[:19]); y-=24
+    for heading,items in (("Milk records",milk),("Milk sales",sales),("Farm expenses",expenses)):
+        if y<90: pdf.showPage(); y=height-48
+        pdf.setFont("Helvetica-Bold",12); pdf.drawString(42,y,heading); y-=18
+        pdf.setFont("Helvetica",8)
+        for item in items:
+            line=" | ".join(str(v if v is not None else "-") for v in item)
+            pdf.drawString(46,y,line[:115]); y-=12
+            if y<45: pdf.showPage(); y=height-48; pdf.setFont("Helvetica",8)
+        y-=12
+    pdf.save(); output.seek(0)
+    return send_file(output,mimetype="application/pdf",as_attachment=True,download_name="breedwise-dairy-report.pdf")
+
+
+# DUE REMINDER PROCESSOR: creates each in-app alert once when the farmer opens reminders.
+@platform_api.post("/reminders/process-due")
+@api_login_required
+def process_due_reminders():
+    db=get_db()
+    try:
+        uid=current_user_id()
+        due=db.execute("SELECT id,title,due_at FROM reminders WHERE user_id=? AND status='pending' AND due_at<=?",
+          (uid,now())).fetchall()
+        created=0
+        for item in due:
+            exists=db.execute("SELECT id FROM notifications WHERE user_id=? AND notification_type='reminder_due' AND target_url=?",
+              (uid,"/platform?reminder="+str(item["id"]))).fetchone()
+            if not exists:
+                db.execute("INSERT INTO notifications(user_id,notification_type,message,target_url,created_at) VALUES(?,?,?,?,?)",
+                  (uid,"reminder_due","Reminder due: "+item["title"],"/platform?reminder="+str(item["id"]),now()))
+                created+=1
+        db.commit()
+        return jsonify({"success":True,"notifications_created":created,"due_count":len(due)})
+    finally: db.close()
