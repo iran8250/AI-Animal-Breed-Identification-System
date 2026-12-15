@@ -17,6 +17,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile application Python files
-        run: python -m py_compile app.py database.py farm_routes.py
+        run: python -m py_compile app.py database.py farm_routes.py community_routes.py
       - name: Test farm database migration
         run: python -m unittest discover -s tests -v
