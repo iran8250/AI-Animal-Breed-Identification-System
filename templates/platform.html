@@ -56,7 +56,7 @@
       <div class="col-12"><label class="form-label">Type</label><select class="form-select" name="reminder_type"><option>vaccination</option><option>vet_appointment</option><option>pregnancy_check</option><option>calving</option><option>insurance</option><option>feed_stock</option><option>milk_entry</option><option>general</option></select></div>
       <div class="col-12"><button class="btn btn-primary" type="submit">Save reminder</button></div>
     </form>
-    <div id="reminderList" class="small text-secondary">Loading reminders…</div>
+    <div id="reminderList" class="small text-secondary">Loading reminders…</div><hr><h6>Notifications</h6><div id="notificationList" class="small text-secondary">Loading notifications…</div>
   </section></div>
   <div class="col-xl-6"><section class="section-card h-100">
     <div><span class="eyebrow">DAIRY MANAGEMENT</span><h5 class="mt-1">Production & finances</h5></div>
@@ -126,9 +126,10 @@
     try {
       const token = await api('/csrf');
       csrfToken = token.csrf_token;
-      const [animals, posts, listings, reminders, dairy, vets, resources, events, profile, groups] = await Promise.all([
+      await api('/reminders/process-due',{method:'POST',body:'{}'});
+      const [animals, posts, listings, reminders, dairy, vets, resources, events, profile, groups, notifications] = await Promise.all([
         api('/animals'), api('/community/posts'), api('/marketplace/listings'),
-        api('/reminders'), api('/dairy/summary'), api('/vets'), api('/resources'), api('/events'), api('/profile'), api('/groups')
+        api('/reminders'), api('/dairy/summary'), api('/vets'), api('/resources'), api('/events'), api('/profile'), api('/groups'), api('/notifications')
       ]);
       document.getElementById('animalCount').textContent = animals.animals.length;
       const pf=document.getElementById('profileForm'); Object.keys(formData(pf)).forEach(k=>{if(profile.profile[k]!==null && profile.profile[k]!==undefined) pf.elements[k].value=profile.profile[k];});
@@ -145,6 +146,7 @@
       document.getElementById('postList').innerHTML = posts.posts.length ? posts.posts.map(p => '<article class="border rounded p-3 mb-2"><strong>'+safe(p.author)+'</strong><p class="my-2">'+safe(p.body)+'</p><small class="text-secondary">'+p.like_count+' likes · '+p.comment_count+' comments</small><button class="btn btn-sm btn-outline-primary ms-2" data-like="'+p.id+'">'+(p.liked?'Unlike':'Like')+'</button></article>').join('') : 'No community posts yet.';
       document.getElementById('listingList').innerHTML = listings.listings.length ? listings.listings.map(l => '<div class="border rounded p-2 mb-2"><strong>'+safe(l.title)+'</strong><div>'+money(l.price)+' · '+safe(l.listing_type)+' · '+safe(l.district||'Location not set')+'</div><small class="text-secondary">Seller: '+safe(l.seller_name)+'</small></div>').join('') : 'No active listings yet.';
       document.getElementById('reminderList').innerHTML = reminders.reminders.length ? reminders.reminders.map(r => '<div class="border rounded p-2 mb-2"><strong>'+safe(r.title)+'</strong><div class="text-secondary">'+safe(r.due_at)+' · '+safe(r.status)+'</div></div>').join('') : 'No reminders created yet.';
+      document.getElementById('notificationList').innerHTML = notifications.notifications.length ? notifications.notifications.map(n => '<div class="border rounded p-2 mb-2">'+safe(n.message)+(n.read_at?'':' <button class="btn btn-sm btn-link" data-read-notification="'+n.id+'">Mark read</button>')+'</div>').join('') : 'No notifications.';
       document.getElementById('vetList').innerHTML = vets.veterinarians.length ? vets.veterinarians.map(v => '<div class="border rounded p-2 mb-2"><strong>'+safe(v.name)+'</strong><div>'+safe(v.qualification)+' · '+safe(v.specialization||'General')+'</div><small class="text-secondary">'+safe(v.village||'')+' '+safe(v.district||'')+'</small></div>').join('') : 'No verified veterinarians listed in your selected area yet.';
       document.getElementById('resourceList').innerHTML = resources.resources.length ? resources.resources.map(r => '<div class="mb-2"><strong>'+safe(r.title)+'</strong><div>'+safe(r.summary||'')+'</div></div>').join('') : 'No resources published yet.';
       document.getElementById('eventList').innerHTML = events.events.length ? events.events.map(e => '<div class="mb-2"><strong>'+safe(e.title)+'</strong><div>'+safe(e.starts_at)+' · '+safe(e.venue||'Venue to be announced')+'</div></div>').join('') : 'No upcoming events published yet.';
@@ -178,11 +180,12 @@ document.getElementById('animalDocumentForm').addEventListener('submit',async e=
   bind('reminderForm','/reminders');
   bind('profileForm','/profile'); bind('groupForm','/groups'); bind('saleForm','/dairy/sales'); bind('expenseForm','/dairy/expenses');
   document.addEventListener('click', async e => {
-    const button=e.target.closest('[data-like],[data-join-group]');
+    const button=e.target.closest('[data-like],[data-join-group],[data-read-notification]');
     if (!button) return;
     try {
       if(button.dataset.like) await api('/community/posts/'+button.dataset.like+'/like',{method:'POST',body:'{}'});
       if(button.dataset.joinGroup) await api('/groups/'+button.dataset.joinGroup+'/join',{method:'POST',body:'{}'});
+      if(button.dataset.readNotification) await api('/notifications/'+button.dataset.readNotification+'/read',{method:'POST',body:'{}'});
       await load();
     } catch(error) { showError(error.message); }
   });
