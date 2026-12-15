@@ -165,10 +165,14 @@ def groups():
         if not name or len(name) > 100:
             flash("Group name is required (maximum 100 characters).", "warning")
         else:
-            db.execute(
+            cursor = db.execute(
                 "INSERT INTO community_groups(name,description,district,interest_tag,created_by) VALUES (?,?,?,?,?)",
                 (name, description or None, request.form.get("district") or None,
                  request.form.get("interest_tag") or None, session["user_id"])
+            )
+            db.execute(
+                "INSERT INTO group_members(group_id,user_id) VALUES (?,?)",
+                (cursor.lastrowid, session["user_id"])
             )
             db.commit()
             flash("Community group created.", "success")
