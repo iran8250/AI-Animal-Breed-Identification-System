@@ -28,6 +28,7 @@
       <a href="{{ url_for('breeds') }}" class="{% if request.endpoint == 'breeds' %}active{% endif %}"><span class="nav-icon">◇</span>Breed Library</a>
       <a href="{{ url_for('nearby') }}" class="{% if request.endpoint == 'nearby' %}active{% endif %}"><span class="nav-icon">◎</span>Nearby & Weather</a>
       <a href="{{ url_for('farm.animals') }}" class="{% if request.endpoint in ['farm.animals', 'farm.animal_detail'] %}active{% endif %}"><span class="nav-icon">♧</span>My Animals</a>
+      <a href="{{ url_for('community.feed') }}" class="{% if request.endpoint and request.endpoint.startswith('community.') %}active{% endif %}"><span class="nav-icon">☘</span>Farmer Community</a>
     </nav>
     <div class="sidebar-bottom">
       <div class="sidebar-help"><span class="help-icon">✦</span><strong>AI-powered insights</strong><p>Explore breed information with your livestock workspace.</p></div>
