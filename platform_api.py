@@ -8,6 +8,7 @@ from functools import wraps
 import sqlite3
 
 from flask import Blueprint, jsonify, request, session
+from flask_wtf.csrf import generate_csrf
 
 from database import get_db
 
@@ -52,6 +53,12 @@ def payload():
 
 def bad(message, status=400):
     return jsonify({"success": False, "error": message}), status
+
+
+@platform_api.get("/csrf")
+@api_login_required
+def csrf_token():
+    return jsonify({"success": True, "csrf_token": generate_csrf()})
 
 
 @platform_api.get("/health")
