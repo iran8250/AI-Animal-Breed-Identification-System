@@ -1,4 +1,3 @@
-
 import sqlite3
 from config import BASE_DIR
 
@@ -80,6 +79,12 @@ def init_db():
     CREATE INDEX IF NOT EXISTS idx_breed_catalog_name
     ON breed_catalog(breed);
     """)
+
+    # Apply the additive farm-platform schema. All statements use
+    # CREATE TABLE/INDEX IF NOT EXISTS so app restarts are safe.
+    migration_path = BASE_DIR / "migrations" / "001_farm_platform.sql"
+    if migration_path.is_file():
+        db.executescript(migration_path.read_text(encoding="utf-8"))
 
     db.commit()
     db.close()
