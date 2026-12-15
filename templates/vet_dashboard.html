@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Veterinarian Dashboard · BreedWise AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">VETERINARY SERVICES</span><h1>Veterinarian dashboard</h1><p>Review appointment requests, update consultation status and share PDF reports.</p></div><a class="btn btn-outline-secondary" href="{{ url_for('platform_workspace') }}">Farm workspace</a></div>
+{% if verification_status != 'verified' %}<div class="alert alert-warning">Your veterinarian profile is {{ verification_status }}. Appointment actions and report uploads are enabled only after administrator verification.</div>{% endif %}
+<div id="vetAlert" class="alert d-none" role="status"></div><section class="section-card"><h5>My appointments</h5><div id="vetAppointments">Loading appointments…</div></section>
+<script>
+(() => {
+ const box=document.getElementById('vetAlert'); let csrf='';
+ const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function note(t){box.textContent=t;box.className='alert alert-info';}
+ async function api(path,opts={}){const headers=Object.assign({'Accept':'application/json'},opts.headers||{});if(opts.method){headers['Content-Type']='application/json';headers['X-CSRFToken']=csrf;}const r=await fetch('/api/platform'+path,Object.assign({credentials:'same-origin'},opts,{headers}));const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Request failed');return d;}
+ async function load(){try{csrf=(await api('/csrf')).csrf_token;const d=await api('/vet/appointments');document.getElementById('vetAppointments').innerHTML=d.appointments.length?d.appointments.map(a=>'<article class="border rounded p-3 mb-3"><div class="d-flex justify-content-between"><strong>'+safe(a.farmer_name)+' · '+safe(a.animal_name||'Animal not specified')+'</strong><span class="badge text-bg-light">'+safe(a.status)+'</span></div><div>'+safe(a.appointment_at)+' · '+safe(a.mode)+'</div><p class="my-2">'+safe(a.reason)+'</p><textarea class="form-control mb-2" rows="2" placeholder="Note for farmer" id="note-'+a.id+'">'+safe(a.vet_note||'')+'</textarea><div class="d-flex gap-2 flex-wrap"><button class="btn btn-sm btn-success" data-status="accepted" data-id="'+a.id+'">Accept</button><button class="btn btn-sm btn-outline-danger" data-status="rejected" data-id="'+a.id+'">Reject</button><button class="btn btn-sm btn-outline-primary" data-status="rescheduled" data-id="'+a.id+'">Reschedule</button><button class="btn btn-sm btn-outline-secondary" data-status="completed" data-id="'+a.id+'">Complete</button></div><form class="reportForm mt-3" data-id="'+a.id+'"><input class="form-control mb-2" type="file" name="file" accept=".pdf" required><input class="form-control mb-2" name="description" placeholder="Report description"><button class="btn btn-sm btn-primary">Upload PDF report</button></form></article>').join(''):'No appointments yet.';}catch(e){note(e.message);}}
+ document.addEventListener('click',async e=>{const b=e.target.closest('[data-status]');if(!b)return;try{await api('/vet/appointments/'+b.dataset.id+'/status',{method:'POST',body:JSON.stringify({status:b.dataset.status,vet_note:document.getElementById('note-'+b.dataset.id).value})});await load();}catch(err){note(err.message);}});
+ document.addEventListener('submit',async e=>{if(!e.target.matches('.reportForm'))return;e.preventDefault();const f=e.target,data=new FormData(f);try{const r=await fetch('/api/platform/vet/appointments/'+f.dataset.id+'/reports',{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrf},body:data});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Upload failed');note('Report uploaded.');f.reset();}catch(err){note(err.message);}});
+ load();
+})();
+</script>
+{% endblock %}
