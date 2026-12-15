@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Notifications · BreedWise AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">ACTIVITY</span><h1>Notifications</h1><p>Likes, comments and new followers.</p></div><a class="btn btn-outline-secondary" href="{{ url_for('community.feed') }}">← Community feed</a></div>
+<section class="section-card"><form method="post" class="mb-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-primary">Mark all as read</button></form>{% for item in notifications %}<div class="border-top py-3 d-flex justify-content-between"><div><strong>{{ item.message }}</strong><div class="small text-secondary">{{ item.kind|title }} · {{ item.created_at }}</div></div>{% if not item.is_read %}<span class="badge text-bg-primary">New</span>{% endif %}</div>{% else %}<p class="text-secondary mb-0">No notifications yet.</p>{% endfor %}</section>
+{% endblock %}
