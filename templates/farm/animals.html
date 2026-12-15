@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}My Animals · BreedWise AI{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">FARM MANAGEMENT</span><h1>My animals</h1><p>Register livestock and maintain an individual animal record.</p></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-4">
+    <section class="section-card">
+      <span class="eyebrow">NEW ANIMAL</span><h5 class="mt-1 mb-3">Register an animal</h5>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3"><label class="form-label">Animal name *</label><input class="form-control" name="name" maxlength="80" required></div>
+        <div class="mb-3"><label class="form-label">Species *</label><select class="form-select" name="species" required><option value="">Select species</option><option>Cattle</option><option>Buffalo</option><option>Goat</option><option>Sheep</option><option>Other</option></select></div>
+        <div class="mb-3"><label class="form-label">Breed</label><input class="form-control" name="breed" maxlength="100"></div>
+        <div class="mb-3"><label class="form-label">Date of birth</label><input class="form-control" type="date" name="date_of_birth"></div>
+        <div class="mb-3"><label class="form-label">Age (months)</label><input class="form-control" type="number" min="0" max="600" name="age_months"></div>
+        <div class="mb-3"><label class="form-label">Gender</label><select class="form-select" name="gender"><option value="unknown">Unknown</option><option value="female">Female</option><option value="male">Male</option></select></div>
+        <div class="row"><div class="col-6 mb-3"><label class="form-label">Colour</label><input class="form-control" name="color"></div><div class="col-6 mb-3"><label class="form-label">Weight (kg)</label><input class="form-control" type="number" min="0" step="0.1" name="weight_kg"></div></div>
+        <div class="mb-3"><label class="form-label">Notes</label><textarea class="form-control" name="notes" rows="2"></textarea></div>
+        <button class="btn btn-primary w-100" type="submit">＋ Register animal</button>
+      </form>
+    </section>
+  </div>
+  <div class="col-lg-8">
+    <section class="section-card">
+      <div class="d-flex justify-content-between align-items-center mb-3"><div><span class="eyebrow">ANIMAL REGISTER</span><h5 class="mt-1 mb-0">Your livestock</h5></div><span class="badge text-bg-light">{{ animals|length }} animals</span></div>
+      {% if animals %}
+      <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Animal</th><th>Species / breed</th><th>Gender</th><th>Unique ID</th><th></th></tr></thead><tbody>
+      {% for animal in animals %}<tr><td><strong>{{ animal.name }}</strong><div class="small text-secondary">{{ animal.date_of_birth or 'Birth date not added' }}</div></td><td>{{ animal.species }}<div class="small text-secondary">{{ animal.breed or 'Breed not added' }}</div></td><td>{{ animal.gender|title }}</td><td><code>{{ animal.animal_code }}</code></td><td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('farm.animal_detail', animal_id=animal.id) }}">Open record</a></td></tr>{% endfor %}
+      </tbody></table></div>
+      {% else %}<div class="empty-state"><div class="empty-icon">🐄</div><strong>No animals registered yet</strong><p class="small mt-2">Use the form to add your first animal.</p></div>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
