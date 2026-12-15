@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Platform Administration · BreedWise AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">ADMINISTRATION</span><h1>Platform control centre</h1><p>Review veterinarian applications, moderate reports and publish farmer resources and events.</p></div><a class="btn btn-outline-secondary" href="{{ url_for('platform_workspace') }}">Back to farm workspace</a></div>
+<div id="adminAlert" class="alert d-none" role="status"></div>
+<div class="row g-3 mb-4" id="adminCounts"></div>
+<div class="row g-4">
+ <div class="col-xl-6"><section class="section-card"><h5>Pending veterinarian verification</h5><div id="pendingVets">Loading…</div></section></div>
+ <div class="col-xl-6"><section class="section-card"><h5>Open community reports</h5><div id="openReports">Loading…</div></section></div>
+ <div class="col-xl-6"><section class="section-card"><h5>Publish government resource</h5>
+  <form id="resourceForm" class="row g-2">
+   <div class="col-md-6"><input class="form-control" name="title" placeholder="Resource title" required></div>
+   <div class="col-md-6"><select class="form-select" name="resource_type"><option value="scheme">Government scheme</option><option value="insurance">Insurance</option><option value="loan">Loan</option><option value="education">Education</option><option value="guide">Farmer guide</option></select></div>
+   <div class="col-12"><textarea class="form-control" name="summary" placeholder="Summary"></textarea></div>
+   <div class="col-12"><textarea class="form-control" name="eligibility" placeholder="Eligibility"></textarea></div>
+   <div class="col-12"><textarea class="form-control" name="application_process" placeholder="Application process"></textarea></div>
+   <div class="col-md-8"><input class="form-control" type="url" name="official_url" placeholder="Official government URL"></div>
+   <div class="col-md-4 form-check mt-2"><input class="form-check-input" type="checkbox" name="published" value="true" id="resourcePublished"><label class="form-check-label" for="resourcePublished">Publish now</label></div>
+   <div class="col-12"><input class="form-control" type="date" name="verified_on" aria-label="Last verified date"></div>
+   <div class="col-12"><button class="btn btn-primary">Save resource</button></div>
+  </form>
+ </section></div>
+ <div class="col-xl-6"><section class="section-card"><h5>Publish farmer event</h5>
+  <form id="eventForm" class="row g-2">
+   <div class="col-12"><input class="form-control" name="title" placeholder="Event title" required></div>
+   <div class="col-md-6"><input class="form-control" name="venue" placeholder="Venue"></div><div class="col-md-6"><input class="form-control" name="district" placeholder="District"></div>
+   <div class="col-md-6"><label class="form-label">Starts</label><input class="form-control" type="datetime-local" name="starts_at" required></div>
+   <div class="col-md-6"><label class="form-label">Ends</label><input class="form-control" type="datetime-local" name="ends_at"></div>
+   <div class="col-12"><textarea class="form-control" name="description" placeholder="Event details"></textarea></div>
+   <div class="col-md-8"><input class="form-control" name="contact_info" placeholder="Contact details"></div>
+   <div class="col-md-4 form-check mt-2"><input class="form-check-input" type="checkbox" name="published" value="true" id="eventPublished"><label class="form-check-label" for="eventPublished">Publish now</label></div>
+   <div class="col-12"><button class="btn btn-primary">Save event</button></div>
+  </form>
+ </section></div>
+</div>
+<script>
+(() => {
+ const alertBox=document.getElementById('adminAlert'); let csrf='';
+ const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const formData=form=>Object.fromEntries(new FormData(form).entries());
+ async function api(path,opts={}) {
+  const headers=Object.assign({'Accept':'application/json'},opts.headers||{});
+  if(opts.method){headers['Content-Type']='application/json';headers['X-CSRFToken']=csrf;}
+  const res=await fetch('/api/platform'+path,Object.assign({credentials:'same-origin'},opts,{headers}));
+  const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||'Request failed');return data;
+ }
+ function notice(msg){alertBox.textContent=msg;alertBox.className='alert alert-info';}
+ async function load(){
+  try{
+   csrf=(await api('/csrf')).csrf_token;
+   const [overview,vets,reports]=await Promise.all([api('/admin/overview'),api('/admin/vets/pending'),api('/admin/reports')]);
+   document.getElementById('adminCounts').innerHTML=Object.entries(overview.counts).map(([k,v])=>'<div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-label">'+safe(k.replaceAll('_',' '))+'</div><div class="stat-value">'+v+'</div></div></div>').join('');
+   document.getElementById('pendingVets').innerHTML=vets.veterinarians.length?vets.veterinarians.map(v=>'<div class="border rounded p-3 mb-2"><strong>'+safe(v.name)+'</strong><div>'+safe(v.qualification)+' · '+safe(v.specialization||'General')+'</div><small>'+safe(v.email)+' · '+safe(v.district||'')+'</small><div><button class="btn btn-sm btn-success mt-2" data-verify="'+v.id+'">Verify</button></div></div>').join(''):'No pending applications.';
+   document.getElementById('openReports').innerHTML=reports.reports.length?reports.reports.map(r=>'<div class="border rounded p-3 mb-2"><strong>'+safe(r.target_type)+' #'+r.target_id+'</strong><div>'+safe(r.reason)+'</div><small>'+safe(r.details||'')+'</small><div><button class="btn btn-sm btn-outline-primary mt-2" data-resolve="'+r.id+'">Mark resolved</button></div></div>').join(''):'No open reports.';
+  }catch(e){notice(e.message);}
+ }
+ function bind(id,path){document.getElementById(id).addEventListener('submit',async e=>{e.preventDefault();const data=formData(e.currentTarget);if(data.published)data.published=true;try{await api(path,{method:'POST',body:JSON.stringify(data)});e.currentTarget.reset();notice('Saved successfully.');await load();}catch(err){notice(err.message);}});}
+ bind('resourceForm','/admin/resources');bind('eventForm','/admin/events');
+ document.addEventListener('click',async e=>{const b=e.target.closest('[data-verify],[data-resolve]');if(!b)return;try{if(b.dataset.verify)await api('/admin/vets/'+b.dataset.verify+'/verify',{method:'POST',body:'{}'});if(b.dataset.resolve)await api('/admin/reports/'+b.dataset.resolve+'/resolve',{method:'POST',body:'{}'});await load();}catch(err){notice(err.message);}});
+ load();
+})();
+</script>
+{% endblock %}
