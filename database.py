@@ -1,14 +1,18 @@
 
+import os
 import sqlite3
+from pathlib import Path
 from config import BASE_DIR
 
-DB_PATH = BASE_DIR / "animal_breed.db"
+DB_PATH = Path(os.getenv("DATABASE_PATH", str(BASE_DIR / "animal_breed.db"))).expanduser()
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 
 def get_db():
     db = sqlite3.connect(DB_PATH)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
+    db.execute("PRAGMA busy_timeout = 5000")
     return db
 
 
