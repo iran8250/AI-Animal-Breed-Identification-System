@@ -12,6 +12,8 @@ from ai_service import identify_animal
 import requests
 from math import radians, sin, cos, sqrt, atan2
 from weather_service import get_weather, get_weather_for_native_region
+from platform_db import init_platform_db
+from platform_api import platform_api
 import sqlite3
 
 app = Flask(__name__)
@@ -19,6 +21,8 @@ app.config.from_object(Config)
 csrf = CSRFProtect(app)
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 init_db()
+init_platform_db()
+app.register_blueprint(platform_api)
 
 ALLOWED = {"jpg", "jpeg", "png", "webp"}
 
@@ -154,6 +158,12 @@ def dashboard():
         recent=recent,
         model_ready=model_ready
     )
+
+@app.route("/platform")
+@login_required
+def platform_workspace():
+    return render_template("platform.html")
+
 
 @app.route("/identify", methods=["GET", "POST"])
 @login_required
@@ -439,6 +449,35 @@ def uploaded_file(filename):
         return "Not found", 404
     from flask import send_from_directory
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+
+
+
+
+@app.route("/vet/dashboard")
+@login_required
+def vet_dashboard():
+    db = get_db()
+    try:
+        vet = db.execute("SELECT verification_status FROM veterinarians WHERE user_id=?", (session["user_id"],)).fetchone()
+    finally:
+        db.close()
+    if not vet:
+        flash("Create a veterinarian profile before opening the vet dashboard.", "warning")
+        return redirect(url_for("platform_workspace"))
+    return render_template("vet_dashboard.html", verification_status=vet["verification_status"])
+
+@app.route("/admin/platform")
+@login_required
+def admin_platform():
+    db = get_db()
+    try:
+        account = db.execute("SELECT role FROM users WHERE id=?", (session["user_id"],)).fetchone()
+    finally:
+        db.close()
+    if not account or account["role"] != "admin":
+        flash("Administrator access is required.", "danger")
+        return redirect(url_for("platform_workspace"))
+    return render_template("admin_platform.html")
 
 if __name__ == "__main__":
     app.run(debug=os.getenv("FLASK_DEBUG", "false").lower() == "true")
