@@ -9,6 +9,7 @@ load_dotenv(BASE_DIR / ".env")
 IS_PRODUCTION = (
     os.getenv("RENDER", "").lower() == "true"
     or os.getenv("FLASK_ENV", "").lower() == "production"
+    or bool(os.getenv("RAILWAY_ENVIRONMENT", "").strip())
 )
 
 _secret_key = os.getenv("SECRET_KEY", "").strip()
@@ -27,7 +28,8 @@ class Config:
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
     SESSION_REFRESH_EACH_REQUEST = True
 
-    UPLOAD_FOLDER = str(BASE_DIR / "uploads")
+    UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", str(BASE_DIR / "uploads"))
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
     WEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY", "").strip()
 
     YOLO_MODEL_PATH = os.getenv(
