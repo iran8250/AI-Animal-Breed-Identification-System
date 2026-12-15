@@ -159,6 +159,12 @@ def dashboard():
         model_ready=model_ready
     )
 
+@app.route("/platform")
+@login_required
+def platform_workspace():
+    return render_template("platform.html")
+
+
 @app.route("/identify", methods=["GET", "POST"])
 @login_required
 def identify():
