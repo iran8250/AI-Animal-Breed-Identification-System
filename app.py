@@ -62,11 +62,20 @@ def register():
             """,
             (name, email, generate_password_hash(password), datetime.utcnow().isoformat())
         )
-        db.commit()
-
         user = db.execute(
             "SELECT id, name FROM users WHERE email = ?", (email,)
         ).fetchone()
+
+        if user is None:
+            raise RuntimeError("New account could not be loaded after registration.")
+
+        # New accounts start with the farmer role. Additional roles are
+        # granted only through the veterinarian/admin verification workflow.
+        db.execute(
+            "INSERT OR IGNORE INTO user_roles(user_id, role) VALUES (?, 'farmer')",
+            (user["id"],)
+        )
+        db.commit()
 
         if user is None:
             raise RuntimeError("New account could not be loaded after registration.")
@@ -109,6 +118,17 @@ def login():
             db.close()
 
         if user and check_password_hash(user["password_hash"], password):
+            # Backfill the farmer role for accounts created before this migration.
+            db = get_db()
+            try:
+                db.execute(
+                    "INSERT OR IGNORE INTO user_roles(user_id, role) VALUES (?, 'farmer')",
+                    (user["id"],)
+                )
+                db.commit()
+            finally:
+                db.close()
+
             session.clear()
             session["user_id"] = user["id"]
             session["user_name"] = user["name"]
