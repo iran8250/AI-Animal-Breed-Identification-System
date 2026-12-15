@@ -12,6 +12,7 @@ from ai_service import identify_animal
 import requests
 from math import radians, sin, cos, sqrt, atan2
 from weather_service import get_weather, get_weather_for_native_region
+from farm_routes import farm_bp
 import sqlite3
 
 app = Flask(__name__)
@@ -19,6 +20,7 @@ app.config.from_object(Config)
 csrf = CSRFProtect(app)
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 init_db()
+app.register_blueprint(farm_bp)
 
 ALLOWED = {"jpg", "jpeg", "png", "webp"}
 
