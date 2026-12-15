@@ -1080,3 +1080,14 @@ def process_due_reminders():
         db.commit()
         return jsonify({"success":True,"notifications_created":created,"due_count":len(due)})
     finally: db.close()
+
+
+@platform_api.get("/admin/vets/pending")
+@admin_required
+def admin_pending_vets():
+    db=get_db()
+    try:
+        rows=db.execute("""SELECT v.*,u.name,u.email FROM veterinarians v JOIN users u ON u.id=v.user_id
+          WHERE v.verification_status='pending' ORDER BY v.created_at""").fetchall()
+        return jsonify({"success":True,"veterinarians":[dict(r) for r in rows]})
+    finally: db.close()
