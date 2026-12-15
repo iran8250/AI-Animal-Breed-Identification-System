@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Farm Workspace · BreedWise AI{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">LIVESTOCK MANAGEMENT</span><h1>Farm workspace</h1><p>Manage animal records, community posts, marketplace listings and farm reminders.</p></div>
+  <span class="badge text-bg-success">Platform preview</span>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-6 col-xl-3"><div class="stat-card h-100"><div class="stat-label">REGISTERED ANIMALS</div><div class="stat-value" id="animalCount">—</div><a href="#animals" class="small fw-bold">Manage animals ↗</a></div></div>
+  <div class="col-md-6 col-xl-3"><div class="stat-card h-100"><div class="stat-label">COMMUNITY POSTS</div><div class="stat-value" id="postCount">—</div><a href="#community" class="small fw-bold">Open community ↗</a></div></div>
+  <div class="col-md-6 col-xl-3"><div class="stat-card h-100"><div class="stat-label">ACTIVE LISTINGS</div><div class="stat-value" id="listingCount">—</div><a href="#marketplace" class="small fw-bold">Open marketplace ↗</a></div></div>
+  <div class="col-md-6 col-xl-3"><div class="stat-card h-100"><div class="stat-label">TOTAL MILK RECORDED</div><div class="stat-value" id="milkTotal">—</div><span class="stat-label">Litres recorded</span></div></div>
+</div>
+<div id="platformAlert" class="alert d-none" role="status"></div>
+<div class="row g-4">
+  <div class="col-xl-6" id="animals"><section class="section-card h-100">
+    <div class="d-flex justify-content-between align-items-center mb-3"><div><span class="eyebrow">ANIMAL MANAGEMENT</span><h5 class="mt-1 mb-0">My animals</h5></div><span class="badge text-bg-light">Profiles & IDs</span></div>
+    <form id="animalForm" class="row g-2 mb-3">
+      <div class="col-md-6"><label class="form-label">Animal name</label><input class="form-control" name="name" required maxlength="80"></div>
+      <div class="col-md-6"><label class="form-label">Category</label><select class="form-select" name="category"><option>Cattle</option><option>Buffalo</option><option>Goat</option><option>Sheep</option><option>Other</option></select></div>
+      <div class="col-md-6"><label class="form-label">Breed</label><input class="form-control" name="breed"></div>
+      <div class="col-md-6"><label class="form-label">Gender</label><select class="form-select" name="gender"><option value="">Select</option><option>Female</option><option>Male</option></select></div>
+      <div class="col-12"><button class="btn btn-primary" type="submit">Add animal</button></div>
+    </form>
+    <div id="animalList" class="small text-secondary">Loading animals…</div>
+  </section></div>
+  <div class="col-xl-6" id="community"><section class="section-card h-100">
+    <div><span class="eyebrow">FARMER COMMUNITY</span><h5 class="mt-1">Community posts</h5></div>
+    <form id="postForm" class="mb-3"><label class="form-label">Share an update or question</label><textarea class="form-control mb-2" name="body" rows="3" maxlength="5000" required></textarea><button class="btn btn-primary" type="submit">Publish post</button></form>
+    <div id="postList" class="small text-secondary">Loading posts…</div>
+  </section></div>
+  <div class="col-xl-6" id="marketplace"><section class="section-card h-100">
+    <div><span class="eyebrow">LIVESTOCK MARKETPLACE</span><h5 class="mt-1">Create a listing</h5></div>
+    <form id="listingForm" class="row g-2 mb-3">
+      <div class="col-md-6"><label class="form-label">Listing type</label><select class="form-select" name="listing_type"><option value="animal">Animal</option><option value="product">Product / feed / equipment</option></select></div>
+      <div class="col-md-6"><label class="form-label">Price (₹)</label><input class="form-control" name="price" type="number" min="0" step="0.01" required></div>
+      <div class="col-12"><label class="form-label">Title</label><input class="form-control" name="title" required maxlength="120"></div>
+      <div class="col-md-6"><label class="form-label">Breed / category</label><input class="form-control" name="breed"></div>
+      <div class="col-md-6"><label class="form-label">District</label><input class="form-control" name="district"></div>
+      <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2"></textarea></div>
+      <div class="col-12"><button class="btn btn-primary" type="submit">Publish listing</button></div>
+    </form>
+    <div id="listingList" class="small text-secondary">Loading listings…</div>
+  </section></div>
+  <div class="col-xl-6" id="reminders"><section class="section-card h-100">
+    <div><span class="eyebrow">REMINDERS</span><h5 class="mt-1">Farm reminders</h5></div>
+    <form id="reminderForm" class="row g-2 mb-3">
+      <div class="col-md-6"><label class="form-label">Reminder</label><input class="form-control" name="title" required></div>
+      <div class="col-md-6"><label class="form-label">Due date/time</label><input class="form-control" name="due_at" type="datetime-local" required></div>
+      <div class="col-12"><label class="form-label">Type</label><select class="form-select" name="reminder_type"><option>vaccination</option><option>vet_appointment</option><option>pregnancy_check</option><option>calving</option><option>insurance</option><option>feed_stock</option><option>milk_entry</option><option>general</option></select></div>
+      <div class="col-12"><button class="btn btn-primary" type="submit">Save reminder</button></div>
+    </form>
+    <div id="reminderList" class="small text-secondary">Loading reminders…</div>
+  </section></div>
+  <div class="col-xl-6"><section class="section-card h-100">
+    <div><span class="eyebrow">DAIRY MANAGEMENT</span><h5 class="mt-1">Production & finances</h5></div>
+    <div class="row g-2 mt-1">
+      <div class="col-6"><div class="p-3 rounded bg-light"><div class="stat-label">MILK</div><strong id="milkSummary">—</strong></div></div>
+      <div class="col-6"><div class="p-3 rounded bg-light"><div class="stat-label">SALES</div><strong id="salesSummary">—</strong></div></div>
+      <div class="col-6"><div class="p-3 rounded bg-light"><div class="stat-label">EXPENSES</div><strong id="expenseSummary">—</strong></div></div>
+      <div class="col-6"><div class="p-3 rounded bg-light"><div class="stat-label">ESTIMATED NET</div><strong id="netSummary">—</strong></div></div>
+    </div>
+    <p class="small text-secondary mt-3 mb-0">Milk entries can be added from each animal's record API. Monthly reports and sale/expense entry screens are in the next implementation phase.</p>
+  </section></div>
+  <div class="col-xl-6"><section class="section-card h-100">
+    <div><span class="eyebrow">VETERINARY DIRECTORY</span><h5 class="mt-1">Verified veterinarians</h5></div>
+    <div id="vetList" class="small text-secondary">Loading verified veterinarians…</div>
+    <p class="small text-secondary mt-3 mb-0">Veterinarian profiles require admin verification before appearing in this directory.</p>
+  </section></div>
+  <div class="col-xl-6"><section class="section-card h-100">
+    <div><span class="eyebrow">GOVERNMENT RESOURCES</span><h5 class="mt-1">Published schemes & guides</h5></div>
+    <div id="resourceList" class="small text-secondary">Loading resources…</div>
+    <div class="border-top mt-3 pt-3"><span class="eyebrow">COMMUNITY EVENTS</span><div id="eventList" class="small text-secondary mt-2">Loading events…</div></div>
+  </section></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const alertBox = document.getElementById('platformAlert');
+  let csrfToken = '';
+  const showError = (message) => { alertBox.textContent = message; alertBox.className = 'alert alert-warning'; };
+  const money = n => '₹' + Number(n || 0).toLocaleString('en-IN', {maximumFractionDigits:2});
+  const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function api(path, options={}) {
+    const headers = Object.assign({'Accept':'application/json'}, options.headers || {});
+    if (options.method && options.method !== 'GET') {
+      headers['Content-Type'] = 'application/json';
+      headers['X-CSRFToken'] = csrfToken;
+    }
+    const response = await fetch('/api/platform' + path, Object.assign({credentials:'same-origin'}, options, {headers}));
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Request failed');
+    return data;
+  }
+  function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
+  async function load() {
+    try {
+      const token = await api('/csrf');
+      csrfToken = token.csrf_token;
+      const [animals, posts, listings, reminders, dairy, vets, resources, events] = await Promise.all([
+        api('/animals'), api('/community/posts'), api('/marketplace/listings'),
+        api('/reminders'), api('/dairy/summary'), api('/vets'), api('/resources'), api('/events')
+      ]);
+      document.getElementById('animalCount').textContent = animals.animals.length;
+      document.getElementById('postCount').textContent = posts.posts.length;
+      document.getElementById('listingCount').textContent = listings.listings.length;
+      document.getElementById('milkTotal').textContent = Number(dairy.total_milk_litres).toFixed(1);
+      document.getElementById('milkSummary').textContent = Number(dairy.total_milk_litres).toFixed(1) + ' L';
+      document.getElementById('salesSummary').textContent = money(dairy.milk_sales);
+      document.getElementById('expenseSummary').textContent = money(Number(dairy.farm_expenses)+Number(dairy.feed_purchases));
+      document.getElementById('netSummary').textContent = money(dairy.estimated_net);
+      document.getElementById('animalList').innerHTML = animals.animals.length ? animals.animals.map(a => '<div class="border rounded p-2 mb-2"><strong>'+safe(a.name)+'</strong> · '+safe(a.category)+' · '+safe(a.breed||'Breed not set')+'<div class="text-secondary">ID: '+safe(a.animal_code)+'</div></div>').join('') : 'No animals registered yet.';
+      document.getElementById('postList').innerHTML = posts.posts.length ? posts.posts.map(p => '<article class="border rounded p-3 mb-2"><strong>'+safe(p.author)+'</strong><p class="my-2">'+safe(p.body)+'</p><small class="text-secondary">'+p.like_count+' likes · '+p.comment_count+' comments</small><button class="btn btn-sm btn-outline-primary ms-2" data-like="'+p.id+'">'+(p.liked?'Unlike':'Like')+'</button></article>').join('') : 'No community posts yet.';
+      document.getElementById('listingList').innerHTML = listings.listings.length ? listings.listings.map(l => '<div class="border rounded p-2 mb-2"><strong>'+safe(l.title)+'</strong><div>'+money(l.price)+' · '+safe(l.listing_type)+' · '+safe(l.district||'Location not set')+'</div><small class="text-secondary">Seller: '+safe(l.seller_name)+'</small></div>').join('') : 'No active listings yet.';
+      document.getElementById('reminderList').innerHTML = reminders.reminders.length ? reminders.reminders.map(r => '<div class="border rounded p-2 mb-2"><strong>'+safe(r.title)+'</strong><div class="text-secondary">'+safe(r.due_at)+' · '+safe(r.status)+'</div></div>').join('') : 'No reminders created yet.';
+      document.getElementById('vetList').innerHTML = vets.veterinarians.length ? vets.veterinarians.map(v => '<div class="border rounded p-2 mb-2"><strong>'+safe(v.name)+'</strong><div>'+safe(v.qualification)+' · '+safe(v.specialization||'General')+'</div><small class="text-secondary">'+safe(v.village||'')+' '+safe(v.district||'')+'</small></div>').join('') : 'No verified veterinarians listed in your selected area yet.';
+      document.getElementById('resourceList').innerHTML = resources.resources.length ? resources.resources.map(r => '<div class="mb-2"><strong>'+safe(r.title)+'</strong><div>'+safe(r.summary||'')+'</div></div>').join('') : 'No resources published yet.';
+      document.getElementById('eventList').innerHTML = events.events.length ? events.events.map(e => '<div class="mb-2"><strong>'+safe(e.title)+'</strong><div>'+safe(e.starts_at)+' · '+safe(e.venue||'Venue to be announced')+'</div></div>').join('') : 'No upcoming events published yet.';
+    } catch (error) { showError(error.message); }
+  }
+  const bind = (id, path, onDone) => document.getElementById(id).addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await api(path,{method:'POST',body:JSON.stringify(formData(e.currentTarget))}); e.currentTarget.reset(); await load(); }
+    catch(error) { showError(error.message); }
+  });
+  bind('animalForm','/animals');
+  bind('postForm','/community/posts');
+  bind('listingForm','/marketplace/listings');
+  bind('reminderForm','/reminders');
+  document.addEventListener('click', async e => {
+    const button=e.target.closest('[data-like]');
+    if (!button) return;
+    try { await api('/community/posts/'+button.dataset.like+'/like',{method:'POST',body:'{}'}); await load(); }
+    catch(error) { showError(error.message); }
+  });
+  load();
+})();
+</script>
+{% endblock %}
