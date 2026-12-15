@@ -72,7 +72,29 @@
     <div id="resourceList" class="small text-secondary">Loading resources…</div>
     <div class="border-top mt-3 pt-3"><span class="eyebrow">COMMUNITY EVENTS</span><div id="eventList" class="small text-secondary mt-2">Loading events…</div></div>
   </section></div>
-</div>
+<div class="col-xl-6"><section class="section-card h-100">
+<span class="eyebrow">FARMER PROFILE</span><h5 class="mt-1">My farm details</h5>
+<form id="profileForm" class="row g-2">
+<div class="col-md-6"><input class="form-control" name="phone" placeholder="Phone"></div><div class="col-md-6"><input class="form-control" name="village" placeholder="Village"></div>
+<div class="col-md-6"><input class="form-control" name="district" placeholder="District"></div><div class="col-md-6"><input class="form-control" name="state" placeholder="State"></div>
+<div class="col-md-6"><input class="form-control" name="farm_name" placeholder="Farm name"></div><div class="col-md-6"><input class="form-control" name="farm_size_acres" type="number" min="0" step="0.01" placeholder="Farm size (acres)"></div>
+<div class="col-12"><textarea class="form-control" name="farm_details" placeholder="Farm details"></textarea></div><div class="col-12"><button class="btn btn-primary">Save profile</button></div></form></section></div>
+<div class="col-xl-6"><section class="section-card h-100"><span class="eyebrow">FARMER GROUPS</span><h5 class="mt-1">District & interest groups</h5>
+<form id="groupForm" class="row g-2 mb-3"><div class="col-12"><input class="form-control" name="name" placeholder="Group name" required></div>
+<div class="col-md-6"><input class="form-control" name="district" placeholder="District"></div><div class="col-md-6"><input class="form-control" name="interest_tag" placeholder="Interest"></div>
+<div class="col-12"><textarea class="form-control" name="description" placeholder="Description"></textarea></div><div class="col-12"><button class="btn btn-primary">Create group</button></div></form>
+<div id="groupList" class="small text-secondary">Loading groups…</div></section></div>
+<div class="col-xl-6"><section class="section-card h-100"><span class="eyebrow">DAIRY SALES</span><h5 class="mt-1">Record milk sale</h5>
+<form id="saleForm" class="row g-2"><div class="col-md-6"><input class="form-control" type="date" name="sale_date" required></div>
+<div class="col-md-6"><input class="form-control" name="buyer_name" placeholder="Buyer / dairy"></div>
+<div class="col-md-6"><input class="form-control" type="number" min="0" step="0.01" name="quantity_litres" placeholder="Litres" required></div>
+<div class="col-md-6"><input class="form-control" type="number" min="0" step="0.01" name="rate_per_litre" placeholder="Rate per litre" required></div>
+<div class="col-12"><button class="btn btn-primary">Save sale</button></div></form></section></div>
+<div class="col-xl-6"><section class="section-card h-100"><span class="eyebrow">FARM EXPENSES</span><h5 class="mt-1">Record expense</h5>
+<form id="expenseForm" class="row g-2"><div class="col-md-6"><input class="form-control" type="date" name="expense_date" required></div>
+<div class="col-md-6"><input class="form-control" name="category" placeholder="Category" required></div>
+<div class="col-md-6"><input class="form-control" type="number" min="0" step="0.01" name="amount" placeholder="Amount" required></div>
+<div class="col-md-6"><input class="form-control" name="description" placeholder="Description"></div><div class="col-12"><button class="btn btn-primary">Save expense</button></div></form></section></div></div>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -98,11 +120,13 @@
     try {
       const token = await api('/csrf');
       csrfToken = token.csrf_token;
-      const [animals, posts, listings, reminders, dairy, vets, resources, events] = await Promise.all([
+      const [animals, posts, listings, reminders, dairy, vets, resources, events, profile, groups] = await Promise.all([
         api('/animals'), api('/community/posts'), api('/marketplace/listings'),
-        api('/reminders'), api('/dairy/summary'), api('/vets'), api('/resources'), api('/events')
+        api('/reminders'), api('/dairy/summary'), api('/vets'), api('/resources'), api('/events'), api('/profile'), api('/groups')
       ]);
       document.getElementById('animalCount').textContent = animals.animals.length;
+      const pf=document.getElementById('profileForm'); Object.keys(formData(pf)).forEach(k=>{if(profile.profile[k]!==null && profile.profile[k]!==undefined) pf.elements[k].value=profile.profile[k];});
+      document.getElementById('groupList').innerHTML = groups.groups.length ? groups.groups.map(g=>'<div class="border rounded p-2 mb-2"><strong>'+safe(g.name)+'</strong><div>'+safe(g.district||'All districts')+' · '+g.member_count+' members</div><button class="btn btn-sm btn-outline-primary mt-1" data-join-group="'+g.id+'">Join group</button></div>').join('') : 'No groups created yet.';
       document.getElementById('postCount').textContent = posts.posts.length;
       document.getElementById('listingCount').textContent = listings.listings.length;
       document.getElementById('milkTotal').textContent = Number(dairy.total_milk_litres).toFixed(1);
@@ -128,11 +152,15 @@
   bind('postForm','/community/posts');
   bind('listingForm','/marketplace/listings');
   bind('reminderForm','/reminders');
+  bind('profileForm','/profile'); bind('groupForm','/groups'); bind('saleForm','/dairy/sales'); bind('expenseForm','/dairy/expenses');
   document.addEventListener('click', async e => {
-    const button=e.target.closest('[data-like]');
+    const button=e.target.closest('[data-like],[data-join-group]');
     if (!button) return;
-    try { await api('/community/posts/'+button.dataset.like+'/like',{method:'POST',body:'{}'}); await load(); }
-    catch(error) { showError(error.message); }
+    try {
+      if(button.dataset.like) await api('/community/posts/'+button.dataset.like+'/like',{method:'POST',body:'{}'});
+      if(button.dataset.joinGroup) await api('/groups/'+button.dataset.joinGroup+'/join',{method:'POST',body:'{}'});
+      await load();
+    } catch(error) { showError(error.message); }
   });
   load();
 })();
