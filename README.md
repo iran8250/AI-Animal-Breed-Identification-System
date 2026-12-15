@@ -93,6 +93,6 @@ python -m unittest discover -s tests -v
 ```
 
 ### Deployment and cost note
-This branch is a development milestone, not a claim that every listed module is finished. Community, veterinary, marketplace, dairy finance, reminders, resources, events, admin workflows, media uploads, QR generation and export routes still need their application/UI implementation and end-to-end testing. Free hosting quotas cannot guarantee unlimited AI inference, persistent storage or 24/7 uptime. Keep the original `main` branch unchanged until the feature branch has been tested locally and on the chosen host.
+This branch is a development milestone, not a claim that every listed module is finished. Veterinary workflows, marketplace, dairy finance, automated reminders, resources, events, admin workflows, photo/video/document uploads, QR generation, animal breeding/calving screens, discussion forums and PDF/Excel export still need their application/UI implementation and end-to-end testing. Free hosting quotas cannot guarantee unlimited AI inference, persistent storage or 24/7 uptime. Keep the original `main` branch unchanged until the feature branch has been tested locally and on the chosen host.
 
 The current application database layer is SQLite. A single-provider deployment can keep SQLite only when the provider supplies a persistent volume mounted to the configured database path; otherwise data can be lost on redeploy/restart. A PostgreSQL migration is a separate deployment task and must preserve existing users and identification history.
