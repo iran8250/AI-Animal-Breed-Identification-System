@@ -23,10 +23,16 @@
       <div class="col-12"><button class="btn btn-primary" type="submit">Add animal</button></div>
     </form>
     <div id="animalList" class="small text-secondary">Loading animals…</div>
+<form id="animalDocumentForm" class="row g-2 mt-3">
+<div class="col-md-4"><select class="form-select" name="animal_id" id="documentAnimal" required><option value="">Choose animal</option></select></div>
+<div class="col-md-4"><input class="form-control" name="title" placeholder="Document title" required></div>
+<div class="col-md-4"><input class="form-control" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required></div>
+<div class="col-12"><button class="btn btn-outline-primary btn-sm">Upload animal document</button><a class="btn btn-outline-secondary btn-sm ms-2" href="/api/platform/exports/animals.xlsx">Export animals (Excel)</a><a class="btn btn-outline-secondary btn-sm ms-2" href="/api/platform/exports/dairy.pdf">Dairy report (PDF)</a><a class="btn btn-outline-secondary btn-sm ms-2" href="/admin/platform">Admin centre</a></div>
+</form>
   </section></div>
   <div class="col-xl-6" id="community"><section class="section-card h-100">
     <div><span class="eyebrow">FARMER COMMUNITY</span><h5 class="mt-1">Community posts</h5></div>
-    <form id="postForm" class="mb-3"><label class="form-label">Share an update or question</label><textarea class="form-control mb-2" name="body" rows="3" maxlength="5000" required></textarea><button class="btn btn-primary" type="submit">Publish post</button></form>
+    <form id="postForm" class="mb-3"><label class="form-label">Share an update or question</label><textarea class="form-control mb-2" name="body" rows="3" maxlength="5000" required></textarea><input class="form-control mb-2" type="file" name="media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"><button class="btn btn-primary" type="submit">Publish post</button></form>
     <div id="postList" class="small text-secondary">Loading posts…</div>
   </section></div>
   <div class="col-xl-6" id="marketplace"><section class="section-card h-100">
@@ -134,7 +140,8 @@
       document.getElementById('salesSummary').textContent = money(dairy.milk_sales);
       document.getElementById('expenseSummary').textContent = money(Number(dairy.farm_expenses)+Number(dairy.feed_purchases));
       document.getElementById('netSummary').textContent = money(dairy.estimated_net);
-      document.getElementById('animalList').innerHTML = animals.animals.length ? animals.animals.map(a => '<div class="border rounded p-2 mb-2"><strong>'+safe(a.name)+'</strong> · '+safe(a.category)+' · '+safe(a.breed||'Breed not set')+'<div class="text-secondary">ID: '+safe(a.animal_code)+'</div></div>').join('') : 'No animals registered yet.';
+      document.getElementById('animalList').innerHTML = animals.animals.length ? animals.animals.map(a => '<div class="border rounded p-2 mb-2"><strong>'+safe(a.name)+'</strong> · '+safe(a.category)+' · '+safe(a.breed||'Breed not set')+'<div class="text-secondary">ID: '+safe(a.animal_code)+'</div><a class="btn btn-sm btn-outline-secondary mt-1" target="_blank" href="/api/platform/animals/'+a.id+'/qr">Animal QR</a></div>').join('') : 'No animals registered yet.';
+      document.getElementById('documentAnimal').innerHTML='<option value="">Choose animal</option>'+animals.animals.map(a=>'<option value="'+a.id+'">'+safe(a.name)+' · '+safe(a.animal_code)+'</option>').join('');
       document.getElementById('postList').innerHTML = posts.posts.length ? posts.posts.map(p => '<article class="border rounded p-3 mb-2"><strong>'+safe(p.author)+'</strong><p class="my-2">'+safe(p.body)+'</p><small class="text-secondary">'+p.like_count+' likes · '+p.comment_count+' comments</small><button class="btn btn-sm btn-outline-primary ms-2" data-like="'+p.id+'">'+(p.liked?'Unlike':'Like')+'</button></article>').join('') : 'No community posts yet.';
       document.getElementById('listingList').innerHTML = listings.listings.length ? listings.listings.map(l => '<div class="border rounded p-2 mb-2"><strong>'+safe(l.title)+'</strong><div>'+money(l.price)+' · '+safe(l.listing_type)+' · '+safe(l.district||'Location not set')+'</div><small class="text-secondary">Seller: '+safe(l.seller_name)+'</small></div>').join('') : 'No active listings yet.';
       document.getElementById('reminderList').innerHTML = reminders.reminders.length ? reminders.reminders.map(r => '<div class="border rounded p-2 mb-2"><strong>'+safe(r.title)+'</strong><div class="text-secondary">'+safe(r.due_at)+' · '+safe(r.status)+'</div></div>').join('') : 'No reminders created yet.';
@@ -149,7 +156,24 @@
     catch(error) { showError(error.message); }
   });
   bind('animalForm','/animals');
-  bind('postForm','/community/posts');
+  document.getElementById('postForm').addEventListener('submit', async e => {
+ e.preventDefault(); const form=e.currentTarget, media=form.elements.media.files[0];
+ try {
+  const created=await api('/community/posts',{method:'POST',body:JSON.stringify({body:form.elements.body.value})});
+  if(media){ const data=new FormData(); data.append('file',media);
+   const response=await fetch('/api/platform/community/posts/'+created.post_id+'/media',{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrfToken},body:data});
+   const result=await response.json(); if(!response.ok||!result.success) throw new Error(result.error||'Media upload failed');
+  }
+  form.reset(); await load();
+ } catch(error){showError(error.message);}
+});
+document.getElementById('animalDocumentForm').addEventListener('submit',async e=>{
+ e.preventDefault(); const form=e.currentTarget, data=new FormData(form), id=data.get('animal_id');
+ try { const response=await fetch('/api/platform/animals/'+id+'/documents',{method:'POST',credentials:'same-origin',headers:{'X-CSRFToken':csrfToken},body:data});
+  const result=await response.json(); if(!response.ok||!result.success) throw new Error(result.error||'Upload failed');
+  form.reset(); await load();
+ } catch(error){showError(error.message);}
+});
   bind('listingForm','/marketplace/listings');
   bind('reminderForm','/reminders');
   bind('profileForm','/profile'); bind('groupForm','/groups'); bind('saleForm','/dairy/sales'); bind('expenseForm','/dairy/expenses');
