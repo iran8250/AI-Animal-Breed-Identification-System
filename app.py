@@ -450,5 +450,20 @@ def uploaded_file(filename):
     from flask import send_from_directory
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
+
+
+@app.route("/admin/platform")
+@login_required
+def admin_platform():
+    db = get_db()
+    try:
+        account = db.execute("SELECT role FROM users WHERE id=?", (session["user_id"],)).fetchone()
+    finally:
+        db.close()
+    if not account or account["role"] != "admin":
+        flash("Administrator access is required.", "danger")
+        return redirect(url_for("platform_workspace"))
+    return render_template("admin_platform.html")
+
 if __name__ == "__main__":
     app.run(debug=os.getenv("FLASK_DEBUG", "false").lower() == "true")
